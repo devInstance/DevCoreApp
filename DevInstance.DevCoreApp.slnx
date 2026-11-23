@@ -35,6 +35,7 @@
     <Project Path="src/Server/Email/MailKit/EmailProcessor.MailKit.csproj" />
     <Project Path="src/Server/Email/Processor/EmailProcessor.csproj" />
     <Project Path="src/Server/Email/SendGrid/EmailProcessor.SendGrid.csproj" />
+    <Project Path="src/Server/Email/Ses/EmailProcessor.Ses.csproj" />
     <Project Path="src/Server/Email/Smtp/EmailProcessor.Smtp.csproj" />
   </Folder>
   <Folder Name="/Server/Storage/">

@@ -26,6 +26,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Postgres;
 using DevInstance.DevCoreApp.Server.Database.SqlServer;
 using DevInstance.DevCoreApp.Server.EmailProcessor.MailKit;
+using DevInstance.DevCoreApp.Server.EmailProcessor.Ses;
 using DevInstance.DevCoreApp.Server.StorageProcessor.Local;
 using DevInstance.DevCoreApp.Shared.Model.Core.Authentication;
 using DevInstance.DevCoreApp.Shared.Utils.Core;
@@ -208,7 +209,7 @@ public class Program
         // /api wire contract: bare results, WebServiceError bodies, UTC dates, [QueryModel] binding.
         builder.Services.AddApiControllers();
         builder.Services.AddWasmClientCors(builder.Configuration);
-        builder.Services.AddMailKit(builder.Configuration);
+        AddEmailProvider(builder.Services, builder.Configuration);
         builder.Services.AddLocalFileStorage(builder.Configuration);
         builder.Services.AddSingleton<IEmailTemplateService, EmailTemplateService>(); //TODO: use webservice toolkit for it
         builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityEmailSender>();
@@ -331,6 +332,29 @@ public class Program
             services.ConfigureSqlServerIdentityContext();
         }
 
+        }
+
+    /// <summary>
+    /// Picks the outbound email provider from <c>EmailConfiguration:Provider</c>: <c>MailKit</c>
+    /// (default — SMTP with <c>SmtpServer</c>/<c>Port</c>/<c>UserName</c>/<c>Password</c>) or <c>Ses</c>
+    /// (Amazon SES v2 API with AWS default-chain credentials; see docs/AmazonSes.md).
+    /// </summary>
+    private static void AddEmailProvider(IServiceCollection services, IConfiguration configuration)
+    {
+        var provider = configuration["EmailConfiguration:Provider"];
+
+        if (string.IsNullOrWhiteSpace(provider) || string.Equals(provider, "MailKit", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddMailKit(configuration);
+        }
+        else if (string.Equals(provider, "Ses", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSesEmail(configuration);
+        }
+        else
+        {
+            throw new InvalidOperationException($"Unknown EmailConfiguration:Provider '{provider}'. Use 'MailKit' or 'Ses'.");
+        }
     }
 
 }

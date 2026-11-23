@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <AssemblyName>DevInstance.DevCoreApp.Server.EmailProcessor.Ses</AssemblyName>
+        <RootNamespace>DevInstance.DevCoreApp.Server.EmailProcessor.Ses</RootNamespace>
+        <Configurations>Debug;Release;ServiceMocks</Configurations>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AWSSDK.SimpleEmailV2" Version="4.1.1" />
+        <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.14" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Processor\EmailProcessor.csproj" />
+    </ItemGroup>
+
+</Project>

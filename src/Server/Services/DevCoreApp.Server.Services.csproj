@@ -17,6 +17,7 @@
 	  <ProjectReference Include="..\Database\SqlServer\SqlServer.csproj" />
 	  <ProjectReference Include="..\Email\Processor\EmailProcessor.csproj" />
 	  <ProjectReference Include="..\Email\MailKit\EmailProcessor.MailKit.csproj" />
+	  <ProjectReference Include="..\Email\Ses\EmailProcessor.Ses.csproj" />
 	  <ProjectReference Include="..\Storage\Processor\StorageProcessor.csproj" />
 	  <ProjectReference Include="..\Storage\Local\StorageProcessor.Local.csproj" />
 

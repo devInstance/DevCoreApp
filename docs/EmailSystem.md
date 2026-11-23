@@ -33,7 +33,7 @@ The email feature is split across configuration, templating, background processi
 |---|---|---|
 | Provider abstraction | Defines the delivery contract | `src/Server/Email/Processor/Core/IEmailProvider.cs` |
 | Provider registration | Registers the active mail provider in DI | `src/Server/Api/Program.cs` |
-| Mail provider implementations | Connects to SMTP-style services | `src/Server/Email/MailKit/ConfigurationExtensions.cs`, `src/Server/Email/MailKit/Core/MailKitEmailSender.cs`, `src/Server/Email/Smtp/Core/SmtpEmailProvider.cs` |
+| Mail provider implementations | Deliver to an SMTP server or the Amazon SES API | `src/Server/Email/MailKit/Core/MailKitEmailSender.cs`, `src/Server/Email/Ses/Core/SesEmailProvider.cs`, `src/Server/Email/Smtp/Core/SmtpEmailProvider.cs` |
 | Identity email sender | Queues account-related emails | `src/Server/Services/Core/Notifications/IdentityEmailSender.cs` |
 | Template rendering | Resolves template files and replaces placeholders | `src/Server/Services/Core/Notifications/Templates/EmailTemplateService.cs` |
 | Background queue | Creates `EmailLog` rows and `BackgroundTask` jobs | `src/Server/Services/Core/Background/BackgroundWorker.cs` |
@@ -44,18 +44,15 @@ The email feature is split across configuration, templating, background processi
 
 ## Active Provider
 
-The web app currently registers `MailKit` as the active provider in `Program.cs`:
+`Program.AddEmailProvider` picks the provider from `EmailConfiguration:Provider`:
 
-```csharp
-builder.Services.AddMailKit(builder.Configuration);
-```
+| `Provider` | Registration | Delivery |
+|---|---|---|
+| `MailKit` (default, also when empty) | `AddMailKit` | `MailKitEmailSender` — SMTP with `SmtpServer` / `Port` / `UserName` / `Password` |
+| `Ses` | `AddSesEmail` | `SesEmailProvider` — Amazon SES v2 API, credentials from the AWS default chain |
 
-That means current runtime delivery goes through:
-
-- `MailKitEmailSender`
-- SMTP server credentials from configuration
-
-Other provider code exists, but it is not the active runtime path by default.
+Any other value fails at startup. SES setup (domain verification, sandbox, IAM) is in
+[AmazonSes.md](AmazonSes.md).
 
 ## Configuration
 
@@ -63,50 +60,32 @@ The default configuration block lives in `src/Server/Api/appsettings.json`:
 
 ```json
 "EmailConfiguration": {
+  "Provider": "MailKit",
   "SmtpServer": "smtp.gmail.com",
   "Port": 465,
   "Username": "admin@devinstance.net",
   "Password": "test password",
   "FromEmail": "noreply@devinstance.net",
-  "FromName": "DevCoreApp"
+  "FromName": "DevCoreApp",
+  "Region": "",
+  "ConfigurationSetName": ""
 }
 ```
 
 ### Fields
 
-| Key | Meaning |
-|---|---|
-| `EmailConfiguration:SmtpServer` | SMTP host name |
-| `EmailConfiguration:Port` | SMTP port |
-| `EmailConfiguration:Username` | SMTP login user in appsettings |
-| `EmailConfiguration:Password` | SMTP login password |
-| `EmailConfiguration:FromEmail` | Default sender address for identity-driven emails |
-| `EmailConfiguration:FromName` | Default sender display name for identity-driven emails |
-
-### Important configuration caveat
-
-The current provider registration code reads:
-
-- `EmailConfiguration:UserName`
-
-but `appsettings.json` currently uses:
-
-- `EmailConfiguration:Username`
-
-Because configuration keys are case-insensitive but not spelling-insensitive, `UserName` and `Username` are different keys. As written, the provider setup can miss the configured username unless you supply the exact key the code expects.
-
-For a working setup, make sure your real environment provides:
-
-```json
-"EmailConfiguration": {
-  "SmtpServer": "...",
-  "Port": 587,
-  "UserName": "...",
-  "Password": "...",
-  "FromEmail": "...",
-  "FromName": "..."
-}
-```
+| Key | Used by | Meaning |
+|---|---|---|
+| `EmailConfiguration:Provider` | host | `MailKit` or `Ses` |
+| `EmailConfiguration:SmtpServer` | MailKit | SMTP host name |
+| `EmailConfiguration:Port` | MailKit | SMTP port (465 = TLS, 587 = STARTTLS) |
+| `EmailConfiguration:UserName` | MailKit | SMTP login (configuration keys are case-insensitive, so the sample's `Username` is the same key) |
+| `EmailConfiguration:Password` | MailKit | SMTP password |
+| `EmailConfiguration:Region` | Ses | SES region, e.g. `us-east-1` |
+| `EmailConfiguration:ConfigurationSetName` | Ses | Optional SES configuration set |
+| `EmailConfiguration:ServiceUrl` | Ses | Optional endpoint override (LocalStack) |
+| `EmailConfiguration:FromEmail` | all | Sender address for identity and invitation emails |
+| `EmailConfiguration:FromName` | all | Sender display name |
 
 ### Environment guidance
 
@@ -125,13 +104,25 @@ For real deployments, do not keep SMTP credentials in checked-in `appsettings.js
 - sends the message
 - returns the provider response string as `ProviderId`
 
+### Amazon SES
+
+`SesEmailProvider`:
+
+- calls the SES v2 `SendEmail` API with simple (subject + HTML or text body) content
+- authenticates with the AWS default credential chain — no secret in configuration
+- returns the SES `MessageId` as `ProviderId`
+- turns an SES rejection into `Success = false` with `ErrorMessage = "SES <code>: <message>"`
+
+See [AmazonSes.md](AmazonSes.md) for setup.
+
 ### SMTP provider
 
-`SmtpEmailProvider` is included as an alternative provider option in the starter. It is not the default active provider in `Program.cs`, but teams using DevCoreApp as a starting project can switch to it or extend it if they prefer that path.
+`SmtpEmailProvider` is included as an alternative provider option in the starter. It is not wired
+into `AddEmailProvider`; teams can add it as another `Provider` value if they prefer it.
 
 ### SendGrid provider
 
-`SendGridEmailProvider` exists as a placeholder in the starter. It is not implemented yet, and teams using DevCoreApp as a starting project can implement it later if they want SendGrid support.
+`SendGridEmailProvider` exists as a placeholder in the starter. It is not implemented yet.
 
 ## Template System
 
@@ -395,19 +386,10 @@ This matters because manually re-queued older emails update `ScheduledDate`, so 
 
 ## Operational Notes
 
-### Sender address behavior is inconsistent
+### Sender address
 
-Identity-driven emails use:
-
-- `EmailConfiguration:FromEmail`
-- `EmailConfiguration:FromName`
-
-But `UserProfileService.SendRegistrationEmailAsync` still hardcodes:
-
-- `noreply@example.com`
-- `DevCoreApp`
-
-So invited-user registration emails do not currently follow the configured sender values.
+Identity emails and invited-user registration emails both use `EmailConfiguration:FromEmail` and
+`FromName`. With SES the `FromEmail` must be on a verified identity, or every send is rejected.
 
 ### Background processing is required
 
@@ -437,30 +419,21 @@ The model and service layer now intentionally enforce one destination per email 
 
 The SendGrid provider is included as a starter placeholder only. If a project wants to use SendGrid, `SendGridEmailProvider` still needs to be implemented.
 
-### 4. Configuration key mismatch risk
+### 4. No delivery webhooks or open tracking
 
-Provider setup expects `UserName`, while the checked-in sample config uses `Username`.
-
-### 5. Registration sender values are hardcoded
-
-Invited-user registration emails do not yet use the configured `FromEmail` and `FromName`.
-
-### 6. No delivery webhooks or open tracking
-
-`OpenedDate` exists in the model, but there is no implemented tracking pipeline that updates it.
+`OpenedDate` exists in the model, but there is no implemented tracking pipeline that updates it. SES
+bounce/complaint events can be published through a configuration set, but nothing consumes them yet.
 
 ## Recommended Developer Setup
 
 For a new project using this starter:
 
-1. configure a real SMTP account with `EmailConfiguration:SmtpServer`, `Port`, `UserName`, and `Password`
+1. choose `EmailConfiguration:Provider`: `MailKit` with a real SMTP account (`SmtpServer`, `Port`, `UserName`, `Password`), or `Ses` set up per [AmazonSes.md](AmazonSes.md)
 2. set `FromEmail` and `FromName` for your application brand
-3. verify that the active provider in `Program.cs` is the one you want
+3. keep SMTP credentials out of `appsettings.json` (environment variables or secrets)
 4. test the account confirmation flow end to end
 5. test a password reset email
 6. verify the email log page records `Queued`, `Sent`, and `Failed` states correctly
-7. decide whether to keep MailKit, switch to SMTP, or implement the SendGrid placeholder for your project
-8. decide whether registration emails should also use configured sender values
 
 ## Summary
 
@@ -475,5 +448,4 @@ Its main tradeoffs are:
 
 - no provider-level idempotency
 - no multi-recipient support
-- incomplete alternative-provider support
-- a few configuration and consistency gaps that should usually be cleaned up early in a real project
+- SendGrid still a placeholder; no bounce/complaint event processing

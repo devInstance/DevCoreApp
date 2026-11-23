@@ -95,7 +95,7 @@ variables or user secrets, never by editing the file for a real deployment.
 | `JwtSettings` | `JwtSettings` — issuer/audience/secret, access + refresh token lifetimes |
 | `BackgroundTasks` | `BackgroundTaskSettings` — concurrency, polling, retry backoff, stuck-task recovery |
 | `HealthEndpoints` | `HealthEndpointSettings` / `HealthEndpointAccess` — header + shared secret gating `/health/ready` |
-| `EmailConfiguration` | `AddMailKit(configuration)` |
+| `EmailConfiguration` | `Program.AddEmailProvider` — `Provider` picks `MailKit` (SMTP, default) or `Ses` (Amazon SES API, AWS-role credentials; [`docs/AmazonSes.md`](docs/AmazonSes.md)) |
 | `StorageConfiguration` | `AddLocalFileStorage(configuration)` — `BasePath` for the local provider |
 | `Serilog` / `Logging` | log level overrides (the sinks themselves are code — see Hosting) |
 
@@ -136,7 +136,7 @@ DevCoreApp/
 │   │   │   │                        #   already the shared root — no second Core (see Rule 3)
 │   │   │   ├── Postgres/            # PostgresApplicationDbContext + its own Migrations/
 │   │   │   └── SqlServer/           # SqlServerApplicationDbContext + its own Migrations/
-│   │   ├── Email/                   # Processor (abstraction) + MailKit / SendGrid / Smtp providers
+│   │   ├── Email/                   # Processor (abstraction) + MailKit / Ses / SendGrid / Smtp providers
 │   │   └── Storage/                 # Processor (abstraction) + Local / S3 providers
 │   │                                #   each: Core/ + ConfigurationExtensions.cs at the root
 │   └── Shared/
@@ -309,7 +309,7 @@ Flow: a fork's `out` → DevCoreApp's `in` (upstream); apply to canonical `Core`
 
 Deep-dive docs for individual features and subsystems live in [`docs/`](docs/):
 
-- [API wire contract](docs/Api.md) · [API Keys](docs/ApiKeys.md) · [Background Tasks](docs/BackgroundTasks.md) · [Email System](docs/EmailSystem.md) · [Feature Flags](docs/FeatureFlags.md)
+- [API wire contract](docs/Api.md) · [API Keys](docs/ApiKeys.md) · [Background Tasks](docs/BackgroundTasks.md) · [Email System](docs/EmailSystem.md) · [Amazon SES](docs/AmazonSes.md) · [Feature Flags](docs/FeatureFlags.md)
 - [Health Checks](docs/HealthChecks.md) · [Operation Context](docs/OperationContext.md) · [Settings](docs/Settings.md) · [Webhooks](docs/Webhooks.md)
 - [Specification](docs/Specification.md) — overall product spec
 
