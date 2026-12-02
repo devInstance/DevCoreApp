@@ -4,7 +4,10 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+		<!-- No index.html asset placeholders (#[.{fingerprint}], importmap, preload): the SDK fills them in
+		     only when this project is published on its own. Published through the hosting server they
+		     ship unfilled and both clients' index.html collide at the root (NETSDK1152). -->
+		<OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
 		<AssemblyName>DevInstance.DevCoreApp.Client.Desktop</AssemblyName>
 		<RootNamespace>DevInstance.DevCoreApp.Client.Desktop</RootNamespace>
 		<Configurations>Debug;Release;ServiceMocks</Configurations>

@@ -4,7 +4,10 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+		<!-- No index.html asset placeholders (#[.{fingerprint}], importmap, preload): the SDK fills them in
+		     only when this project is published on its own. Published through the hosting server they
+		     ship unfilled and both clients' index.html collide at the root (NETSDK1152). -->
+		<OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
 		<ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
 		<NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
 		<!-- Served under /mobile by the server (and by `dotnet run` standalone): must match <base href> in index.html. -->

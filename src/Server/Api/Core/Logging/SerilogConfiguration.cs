@@ -8,7 +8,8 @@ namespace DevInstance.DevCoreApp.Server.Api.Core.Logging;
 /// <summary>
 /// Configures Serilog with environment-appropriate sinks:
 ///   - Development: Console sink with structured output
-///   - Production:  PostgreSQL sink writing to the ApplicationLogs table
+///   - Production:  PostgreSQL sink writing to the ApplicationLogs table, plus Console (full date,
+///                  offset and CorrelationId — the only log when the database is down)
 ///
 /// LogScope (IScopeManager/IScopeLog) remains the primary logging API used by
 /// application code. It integrates with Serilog via the Microsoft.Extensions.Logging
@@ -65,7 +66,7 @@ public static class SerilogConfiguration
 
             // Also write to console in production for container log aggregation
             loggerConfig.WriteTo.Console(
-                outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}");
+                outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss zzz} {Level:u3}] {CorrelationId} {Message:lj}{NewLine}{Exception}");
         }
 
         Log.Logger = loggerConfig.CreateLogger();

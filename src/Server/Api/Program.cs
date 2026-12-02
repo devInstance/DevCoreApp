@@ -209,6 +209,7 @@ public class Program
         // /api wire contract: bare results, WebServiceError bodies, UTC dates, [QueryModel] binding.
         builder.Services.AddApiControllers();
         builder.Services.AddWasmClientCors(builder.Configuration);
+        builder.Services.AddReverseProxySupport(builder.Configuration);
         AddEmailProvider(builder.Services, builder.Configuration);
         builder.Services.AddLocalFileStorage(builder.Configuration);
         builder.Services.AddSingleton<IEmailTemplateService, EmailTemplateService>(); //TODO: use webservice toolkit for it
@@ -223,6 +224,9 @@ public class Program
             .AddCheck<StuckEmailsHealthCheck>("stuck-emails", tags: new[] { "ready" });
 
         var app = builder.Build();
+
+        // First: everything below must see the client's scheme and IP, not the reverse proxy's.
+        app.UseReverseProxySupport();
 
         // Configure the HTTP request pipeline.
         if (app.Environment.IsDevelopment())

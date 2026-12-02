@@ -29,6 +29,9 @@
 	  <PackageReference Include="CsvHelper" Version="34.0.0" />
 	  <PackageReference Include="ClosedXML" Version="0.104.*" />
 	  <PackageReference Include="SkiaSharp" Version="3.*" />
+	  <!-- SkiaSharp itself ships only Windows/macOS natives; without this, image resizing throws
+	       DllNotFoundException (libSkiaSharp) on Linux. NoDependencies: no fontconfig needed (no text rendering). -->
+	  <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.*" />
   </ItemGroup>
 
 </Project>

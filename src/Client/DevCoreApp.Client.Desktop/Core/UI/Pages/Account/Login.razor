@@ -3,6 +3,7 @@
 @inject IAuthService Auth
 @inject DevInstance.DevCoreApp.Client.Services.Core.Account.IAccountService Account
 @inject NavigationManager Navigation
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 
 <PageTitle>Log in</PageTitle>
 
@@ -16,9 +17,10 @@
 
                 @if (setupRequired)
                 {
-                    @* /setup is a server page, not a client route: target="_top" makes the browser load it. *@
+                    @* /setup is a server page, not a client route: target="_top" makes the browser load it,
+                       from the Api host (a standalone dev server would answer with its own 404). *@
                     <div class="alert alert-info" role="alert">
-                        No accounts exist yet. <a href="/setup" target="_top" class="alert-link">Set up the owner account</a> first.
+                        No accounts exist yet. <a href="@SetupUrl" target="_top" class="alert-link">Set up the owner account</a> first.
                     </div>
                 }
 
@@ -71,6 +73,11 @@
     private JwtLoginRequest Input { get; } = new();
     private bool setupRequired;
     private bool ready;
+
+    // The Api host's /setup: the page's own origin when hosted, the DevServers entry's Api otherwise.
+    private string SetupUrl => new Uri(
+        DevInstance.DevCoreApp.Client.Services.Core.Api.ApiBaseAddress.Resolve(Configuration, Navigation.BaseUri),
+        "setup").ToString();
 
     protected override async Task OnInitializedAsync()
     {
