@@ -1,0 +1,483 @@
+@page "/admin/organizations/{Id}"
+@using DevInstance.DevCoreApp.Shared.Model.Core.Organizations
+@attribute [Authorize(Policy = "Admin.Organizations.Edit")]
+@inject DesktopExtensions Extensions
+
+<PageTitle>@(Org == null ? "Organization" : $"Organization - {Org.Name}")</PageTitle>
+
+<div class="cd-breadcrumb">
+    <a href="admin/organizations"><i class="bi bi-building"></i>Organizations</a>
+    <i class="bi bi-chevron-right"></i>
+    <span>@(Org?.Name ?? "Loading...")</span>
+</div>
+
+@if (Host.IsError)
+{
+    <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
+}
+
+@if (Org == null)
+{
+    @if (Host.InProgress)
+    {
+        <div class="text-center py-4">
+            <div class="spinner-border spinner-border-sm" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+}
+else
+{
+    <div class="cd-header">
+        <div class="cd-header-main">
+            <span class="app-logo-lg">
+                <i class="bi @(Org.Level == 0 ? "bi-building" : "bi-diagram-3")"></i>
+            </span>
+            <div class="min-w-0">
+                <h4 class="cd-name">@Org.Name</h4>
+                <div class="cd-subtitle">
+                    <span>@Org.Code</span>
+                    @if (!string.IsNullOrEmpty(Org.Type))
+                    {
+                        <span class="cd-dot">·</span>
+                        <span>@Org.Type</span>
+                    }
+                    @if (!string.IsNullOrEmpty(Org.Location))
+                    {
+                        <span class="cd-dot">·</span>
+                        <span><i class="bi bi-geo-alt me-1"></i>@Org.Location</span>
+                    }
+                    @if (!Org.IsActive)
+                    {
+                        <span class="cd-dot">·</span>
+                        <span class="badge bg-secondary">Inactive</span>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="cd-header-actions">
+            <button class="btn btn-outline-secondary" @onclick="OpenEdit">
+                <i class="bi bi-pencil me-1"></i>Edit
+            </button>
+            <div class="cd-overflow">
+                <button class="btn btn-outline-secondary cd-overflow-btn" @onclick="ToggleOverflow" aria-label="More actions">
+                    <i class="bi bi-three-dots"></i>
+                </button>
+                @if (ShowOverflowMenu)
+                {
+                    <div class="cd-menu-backdrop" @onclick="CloseOverflow"></div>
+                    <div class="cd-menu">
+                        @if (Org.Level > 0)
+                        {
+                            <div class="cd-menu-item" role="button" @onclick="OpenMove">
+                                <i class="bi bi-arrows-move"></i>Move organization
+                            </div>
+                            <div class="cd-menu-item @(Org.IsActive ? "is-danger" : "")" role="button" @onclick="OnToggleActive">
+                                <i class="bi @(Org.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i>
+                                @(Org.IsActive ? "Deactivate" : "Activate")
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="cd-menu-item text-muted">
+                                <i class="bi bi-info-circle"></i>Root organization
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            @* ── Organization Details ── *@
+            <div class="card mb-4">
+                <div class="card-header"><h6 class="mb-0">Organization Details</h6></div>
+                <div class="card-body">
+                    <div class="cd-grid">
+                        <div class="app-kv">
+                            <span class="app-kv-label"><i class="bi bi-tag"></i>Code</span>
+                            <span class="app-kv-value">@Org.Code</span>
+                        </div>
+                        <div class="app-kv">
+                            <span class="app-kv-label"><i class="bi bi-collection"></i>Type</span>
+                            <span class="app-kv-value">@Display(Org.Type)</span>
+                        </div>
+                        <div class="app-kv">
+                            <span class="app-kv-label"><i class="bi bi-diagram-2"></i>Parent</span>
+                            <span class="app-kv-value">
+                                @if (Parent != null)
+                                {
+                                    <a href="admin/organizations/@Parent.Id">@Parent.Name</a>
+                                }
+                                else
+                                {
+                                    <text>— (root)</text>
+                                }
+                            </span>
+                        </div>
+                        <div class="app-kv">
+                            <span class="app-kv-label"><i class="bi bi-signpost"></i>Path</span>
+                            <span class="app-kv-value" title="@Org.Path">@Org.Path</span>
+                        </div>
+                        <div class="app-kv">
+                            <span class="app-kv-label"><i class="bi bi-layers"></i>Level</span>
+                            <span class="app-kv-value">@Org.Level</span>
+                        </div>
+                        <div class="app-kv">
+                            <span class="app-kv-label"><i class="bi bi-sort-numeric-down"></i>Sort Order</span>
+                            <span class="app-kv-value">@Org.SortOrder</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* ── Contact Information ── *@
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Contact Information</h6>
+                    <span class="cd-add" role="button" @onclick="OpenEdit"><i class="bi bi-pencil"></i>Edit</span>
+                </div>
+                <div class="card-body">
+                    @if (HasContactInfo)
+                    {
+                        @if (!string.IsNullOrEmpty(Org.ContactPerson))
+                        {
+                            <div class="cd-row">
+                                <span class="cd-row-icon"><i class="bi bi-person"></i></span>
+                                <div class="cd-row-main">
+                                    <div class="cd-row-value">@Org.ContactPerson</div>
+                                    <div class="cd-row-sub">Contact person</div>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Org.ContactEmail))
+                        {
+                            <div class="cd-row">
+                                <span class="cd-row-icon"><i class="bi bi-envelope"></i></span>
+                                <div class="cd-row-main">
+                                    <div class="cd-row-value is-accent"><a href="mailto:@Org.ContactEmail">@Org.ContactEmail</a></div>
+                                    <div class="cd-row-sub">Email address</div>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Org.ContactPhone))
+                        {
+                            <div class="cd-row">
+                                <span class="cd-row-icon"><i class="bi bi-telephone"></i></span>
+                                <div class="cd-row-main">
+                                    <div class="cd-row-value">@Org.ContactPhone</div>
+                                    <div class="cd-row-sub">Contact phone</div>
+                                </div>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(Org.Location))
+                        {
+                            <div class="cd-row">
+                                <span class="cd-row-icon"><i class="bi bi-geo-alt"></i></span>
+                                <div class="cd-row-main">
+                                    <div class="cd-row-value">@Org.Location</div>
+                                    <div class="cd-row-sub">Location</div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="cd-empty">No contact information recorded.</div>
+                    }
+                </div>
+            </div>
+
+            @* ── Child Organizations ── *@
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">Child Organizations</h6>
+                    <span class="cd-add" role="button" @onclick="OpenCreateChild"><i class="bi bi-plus"></i>Add</span>
+                </div>
+                <div class="card-body">
+                    @if (Children.Count > 0)
+                    {
+                        @foreach (var child in Children)
+                        {
+                            <div class="cd-row">
+                                <span class="cd-row-icon"><i class="bi bi-diagram-3"></i></span>
+                                <div class="cd-row-main">
+                                    <div class="cd-row-value is-accent">
+                                        <a href="admin/organizations/@child.Id">@child.Name</a>
+                                    </div>
+                                    <div class="cd-row-sub">@child.Code@(string.IsNullOrEmpty(child.Type) ? "" : $" · {child.Type}")</div>
+                                </div>
+                                @if (!child.IsActive)
+                                {
+                                    <span class="cd-row-badge">Inactive</span>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="cd-empty">No child organizations.</div>
+                    }
+                </div>
+            </div>
+
+            @foreach (var settings in Extensions.OrganizationSettings)
+            {
+                <DynamicComponent Type="settings" Parameters="@(new Dictionary<string, object> { ["OrganizationId"] = Id })" @key="(settings, Id)" />
+            }
+        </div>
+
+        <div class="col-lg-4">
+            @* ── Quick Actions ── *@
+            <div class="card mb-4">
+                <div class="card-header"><h6 class="mb-0">Quick Actions</h6></div>
+                <div class="card-body cd-qa">
+                    @if (!string.IsNullOrEmpty(Org.ContactEmail))
+                    {
+                        <a class="btn btn-outline-secondary" href="mailto:@Org.ContactEmail">
+                            <i class="bi bi-envelope"></i>Send Email
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(Org.ContactPhone))
+                    {
+                        <a class="btn btn-outline-secondary" href="tel:@Org.ContactPhone">
+                            <i class="bi bi-telephone"></i>Call
+                        </a>
+                    }
+                    <button class="btn btn-outline-secondary" @onclick="OpenCreateChild">
+                        <i class="bi bi-plus-circle"></i>Add Child Organization
+                    </button>
+                    <a class="btn btn-outline-secondary" href="admin/organizations">
+                        <i class="bi bi-diagram-3"></i>View in Hierarchy
+                    </a>
+                </div>
+            </div>
+
+            @* ── Summary ── *@
+            <div class="card">
+                <div class="card-header"><h6 class="mb-0">Summary</h6></div>
+                <div class="card-body">
+                    <div class="cd-sum">
+                        <span class="app-kv-label">Status</span>
+                        <span class="app-kv-value">
+                            @if (Org.IsActive)
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inactive</span>
+                            }
+                        </span>
+                    </div>
+                    <div class="cd-sum">
+                        <span class="app-kv-label">Children</span>
+                        <span class="app-kv-value">@Children.Count</span>
+                    </div>
+                    <div class="cd-sum">
+                        <span class="app-kv-label">Descendants</span>
+                        <span class="app-kv-value">@DescendantCount</span>
+                    </div>
+                    <div class="cd-sum">
+                        <span class="app-kv-label">Level</span>
+                        <span class="app-kv-value">@Org.Level</span>
+                    </div>
+                    <div class="cd-sum">
+                        <span class="app-kv-label">Created</span>
+                        <span class="app-kv-value"><LocalTime Value="Org.CreateDate" /></span>
+                    </div>
+                    <div class="cd-sum">
+                        <span class="app-kv-label">Updated</span>
+                        <span class="app-kv-value"><LocalTime Value="Org.UpdateDate" /></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ── Edit Modal ── *@
+    @if (ShowEditModal && Input != null)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background-color:rgba(15,17,22,.5)">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+                <div class="modal-content">
+                    <EditForm Model="Input" OnValidSubmit="SaveOrg" FormName="editorg">
+                        <DataAnnotationsValidator />
+                        <div class="modal-header">
+                            <h5 class="modal-title">Edit Organization</h5>
+                            <button type="button" class="btn-close" @onclick="CloseEdit"></button>
+                        </div>
+                        <div class="modal-body">
+                            <ValidationSummary class="text-danger" role="alert" />
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <InputText @bind-Value="Input.Name" id="Input.Name" class="form-control" placeholder="Name" />
+                                        <label for="Input.Name">Name</label>
+                                    </div>
+                                    <ValidationMessage For="() => Input.Name" class="text-danger" />
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <InputText @bind-Value="Input.Code" id="Input.Code" class="form-control" placeholder="Code" />
+                                        <label for="Input.Code">Code</label>
+                                    </div>
+                                    <ValidationMessage For="() => Input.Code" class="text-danger" />
+                                    <div class="form-text">Changing the code rewrites the path of this organization and everything under it.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <InputText @bind-Value="Input.Type" id="Input.Type" class="form-control" placeholder="Type" />
+                                        <label for="Input.Type">Type</label>
+                                    </div>
+                                    <ValidationMessage For="() => Input.Type" class="text-danger" />
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <InputNumber @bind-Value="Input.SortOrder" id="Input.SortOrder" class="form-control" placeholder="Sort Order" />
+                                        <label for="Input.SortOrder">Sort Order</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="cd-editor">
+                                <div class="cd-editor-title">Contact Information</div>
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <div class="form-floating">
+                                            <InputText @bind-Value="Input.Location" id="Input.Location" class="form-control" placeholder="Location" />
+                                            <label for="Input.Location">Location</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-floating">
+                                            <InputText @bind-Value="Input.ContactPerson" id="Input.ContactPerson" class="form-control" placeholder="Contact Person" />
+                                            <label for="Input.ContactPerson">Contact Person</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-floating">
+                                            <InputText @bind-Value="Input.ContactPhone" id="Input.ContactPhone" class="form-control" placeholder="Contact Phone" />
+                                            <label for="Input.ContactPhone">Contact Phone</label>
+                                        </div>
+                                        <ValidationMessage For="() => Input.ContactPhone" class="text-danger" />
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-floating">
+                                            <InputText @bind-Value="Input.ContactEmail" id="Input.ContactEmail" class="form-control" placeholder="Contact Email" />
+                                            <label for="Input.ContactEmail">Contact Email</label>
+                                        </div>
+                                        <ValidationMessage For="() => Input.ContactEmail" class="text-danger" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CloseEdit">Cancel</button>
+                            <button type="submit" class="btn btn-primary" disabled="@Host.InProgress">
+                                @if (Host.InProgress)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                }
+                                Save
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ── Create Child Modal ── *@
+    @if (ShowChildModal && ChildInput != null)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background-color:rgba(15,17,22,.5)">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <EditForm Model="ChildInput" OnValidSubmit="SaveChild" FormName="createchildorg">
+                        <DataAnnotationsValidator />
+                        <div class="modal-header">
+                            <h5 class="modal-title">New Child Organization</h5>
+                            <button type="button" class="btn-close" @onclick="CloseCreateChild"></button>
+                        </div>
+                        <div class="modal-body">
+                            <ValidationSummary class="text-danger" role="alert" />
+                            <p class="text-muted small">Parent: <strong>@Org.Name</strong> (@Org.Code)</p>
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <div class="form-floating">
+                                        <InputText @bind-Value="ChildInput.Name" id="ChildInput.Name" class="form-control" placeholder="Name" />
+                                        <label for="ChildInput.Name">Name</label>
+                                    </div>
+                                    <ValidationMessage For="() => ChildInput.Name" class="text-danger" />
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <InputText @bind-Value="ChildInput.Code" id="ChildInput.Code" class="form-control" placeholder="Code" />
+                                        <label for="ChildInput.Code">Code</label>
+                                    </div>
+                                    <ValidationMessage For="() => ChildInput.Code" class="text-danger" />
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-floating">
+                                        <InputText @bind-Value="ChildInput.Type" id="ChildInput.Type" class="form-control" placeholder="Type" />
+                                        <label for="ChildInput.Type">Type</label>
+                                    </div>
+                                    <ValidationMessage For="() => ChildInput.Type" class="text-danger" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" @onclick="CloseCreateChild">Cancel</button>
+                            <button type="submit" class="btn btn-primary" disabled="@Host.InProgress">
+                                @if (Host.InProgress)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                }
+                                Create
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* ── Move Modal ── *@
+    @if (ShowMoveModal)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background-color:rgba(15,17,22,.5)">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Move "@Org.Name"</h5>
+                        <button type="button" class="btn-close" @onclick="CloseMove"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p>Select a new parent organization:</p>
+                        <select class="form-select" @bind="MoveTargetId">
+                            <option value="">(Select a parent)</option>
+                            @foreach (var candidate in MoveCandidates)
+                            {
+                                <option value="@candidate.Id">@(Indent(candidate.Level))@candidate.Name (@candidate.Code)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseMove">Cancel</button>
+                        <button type="button" class="btn btn-primary" @onclick="ConfirmMove" disabled="@(Host.InProgress || string.IsNullOrEmpty(MoveTargetId))">
+                            @if (Host.InProgress)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                            }
+                            Move
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}

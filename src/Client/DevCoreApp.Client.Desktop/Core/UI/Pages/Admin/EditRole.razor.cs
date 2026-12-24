@@ -36,47 +36,28 @@ public partial class EditRole
         allPermissions = null;
         selectedPermissionKeys = new HashSet<string>();
 
-        await Host.ServiceReadAsync(
-            async () => await RoleService.GetRoleAsync(RoleId),
-            result => Role = result
-        );
-
-        if (Host.IsError) return;
-
-        await Host.ServiceReadAsync(
-            async () => await RoleService.GetAllPermissionsAsync(),
-            result => allPermissions = result
-        );
-
-        if (Host.IsError) return;
-
-        await Host.ServiceReadAsync(
-            async () => await RoleService.GetRolePermissionKeysAsync(RoleId),
-            result => selectedPermissionKeys = new HashSet<string>(result)
-        );
+        await Host.BeginServiceCall()
+            .DispatchCall(async () => await RoleService.GetRoleAsync(RoleId), result => Role = result)
+            .DispatchCall(async () => await RoleService.GetAllPermissionsAsync(), result => allPermissions = result)
+            .DispatchCall(async () => await RoleService.GetRolePermissionKeysAsync(RoleId),
+                          result => selectedPermissionKeys = new HashSet<string>(result))
+            .ExecuteAsync();
     }
 
     private async Task SaveRoleAndPermissions()
     {
         if (Role == null) return;
 
-        await Host.ServiceSubmitAsync(
-            async () => await RoleService.UpdateRoleAsync(Role.Id, Role)
-        );
+        var save = Host.BeginServiceCall(ServiceExecutionType.Submitting)
+            .DispatchCall(async () => await RoleService.UpdateRoleAsync(Role.Id, Role));
 
-        if (!Host.IsError && !Role.IsSystemRole)
+        if (!Role.IsSystemRole)
         {
-            var request = new RolePermissionsRequest
-            {
-                PermissionKeys = selectedPermissionKeys.ToList()
-            };
-
-            await Host.ServiceSubmitAsync(
-                async () => await RoleService.SetRolePermissionsAsync(Role.Id, request)
-            );
+            var request = new RolePermissionsRequest { PermissionKeys = selectedPermissionKeys.ToList() };
+            save = save.DispatchCall(async () => await RoleService.SetRolePermissionsAsync(Role.Id, request));
         }
 
-        if (!Host.IsError)
+        if (await save.ExecuteAsync())
         {
             NavigationManager.NavigateTo("/admin/roles");
         }

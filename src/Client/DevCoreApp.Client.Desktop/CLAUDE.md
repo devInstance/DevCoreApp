@@ -33,6 +33,57 @@ dotnet run -c ServiceMocks --project src/Client/DevCoreApp.Client.Desktop/DevCor
   directly — the bearer token is still attached by `AuthTokenHandler`.
 - Every client service needs a `[BlazorServiceMock]` twin in `mocks/Client/Client.Services.Mocks`.
 
+## Calling services from a page
+
+`Host.ServiceReadAsync` / `ServiceSubmitAsync` call the success handler **only when the call
+worked**; on failure they set `Host.IsError` / `ErrorMessage` (the page's error banner shows it)
+and skip the handler. So:
+
+- **Everything that should happen on success goes in the handler.** Don't capture the result
+  in a local and check `Host.IsError` or `result == null` after the call. That check is dead
+  code.
+
+  ```csharp
+  // Wrong
+  ImportCommitResult? result = null;
+  await Host.ServiceReadAsync(async () => await Imports.CommitAsync(preview!.Id), r => result = r);
+  if (Host.IsError || result == null)
+      return;
+  preview = result;
+  step = 4;
+
+  // Right
+  private Task CommitAsync() => Host.ServiceReadAsync(async () => await Imports.CommitAsync(preview!.Id), r =>
+  {
+      preview = r;
+      step = 4;
+  });
+  ```
+
+  Success work that has to `await` (reload, `EventCallback.InvokeAsync`) goes in
+  `sucessAsync:` (the toolkit spells it that way). It runs after `success`:
+  `Host.ServiceReadAsync(call, r => preview = r, sucessAsync: _ => OnApplied.InvokeAsync())`.
+  A helper that wraps a call (`RunAsync(action)`) takes an `Action done` for the caller's success
+  step. It doesn't return a `bool` for the caller to test.
+- **Several calls in one operation go in one chain**, never back-to-back
+  `ServiceReadAsync` calls:
+
+  ```csharp
+  await Host.BeginServiceCall()
+      .DispatchCall(async () => await Vendors.GetListAsync(false), r => vendors = r)
+      .DispatchCall(async () => await Clients.GetProjectsAsync(false), r => projects = r)
+      .ExecuteAsync();
+  ```
+
+  The calls run in order, and each success handler runs before the next call starts. A later
+  call may use what an earlier handler set, for example a record and then the list it belongs to. The first failure stops the chain and shows its error.
+  `ExecuteAsync()` returns `true` only if every call worked. Test that result when something
+  must follow the whole chain, such as opening a dialog once its lists have loaded. A save
+  followed by a reload is a chain too: the reload runs only if the save worked.
+- `Host.IsError` belongs in markup: `@if (!Host.IsError) { <LoadingState /> }` chooses
+  between the spinner and the error banner. In code it is only for an error-path action (e.g.
+  reload after a 409 to show the conflict banner). Never use it as a success guard.
+
 ## Dates and times
 
 Everything from the API is **UTC**. Never `ToString()` an API `DateTime` in a page:

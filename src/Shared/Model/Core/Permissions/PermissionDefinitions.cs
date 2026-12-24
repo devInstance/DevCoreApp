@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
 namespace DevInstance.DevCoreApp.Shared.Model.Core.Permissions;
 
-public static class PermissionDefinitions
+public static partial class PermissionDefinitions
 {
     public static class Admin
     {
@@ -54,6 +55,16 @@ public static class PermissionDefinitions
             public const string Revoke = "Admin.ApiKeys.Revoke";
         }
 
+        /// <summary>
+        /// Every user manages their own personal access tokens with no permission; this is seeing and
+        /// revoking other users' tokens in the organizations the administrator can see. Deliberately
+        /// not a ".View" key: the User role is granted every ".View".
+        /// </summary>
+        public static class AccessTokens
+        {
+            public const string Manage = "Admin.AccessTokens.Manage";
+        }
+
         public static class Webhooks
         {
             public const string View = "Admin.Webhooks.View";
@@ -85,33 +96,53 @@ public static class PermissionDefinitions
     }
 
     /// <summary>
-    /// Returns all permission key strings defined in this class via reflection.
-    /// Walks nested static classes and collects every public const string field.
+    /// Every permission key: the constants in this class and in the product's <see cref="PermissionSetAttribute"/> classes.
     /// </summary>
-    public static IReadOnlyList<string> GetAll()
+    public static IReadOnlyList<string> GetAll() => All.Value.Keys.OrderBy(k => k).ToList();
+
+    /// <summary>Whether a system role gets this permission when permissions are seeded. See <see cref="DefaultRolesAttribute"/>.</summary>
+    public static bool IsGrantedByDefault(string key, string systemRole)
     {
-        return CollectConstants(typeof(PermissionDefinitions))
-            .OrderBy(k => k)
-            .ToList();
+        if (systemRole == "Owner")
+            return true;
+
+        return All.Value.TryGetValue(key, out var roles) && roles != null
+            ? roles.Contains(systemRole)
+            : systemRole == "Admin" || (systemRole == "User" && key.EndsWith(".View"));
     }
 
-    private static IEnumerable<string> CollectConstants(global::System.Type type)
+    // Key → the roles named by the nearest [DefaultRoles], or null when there is none.
+    private static readonly Lazy<Dictionary<string, IReadOnlyList<string>?>> All = new(() => Collect(
+        typeof(PermissionDefinitions).Assembly.GetTypes()
+            .Where(t => t.IsDefined(typeof(PermissionSetAttribute), inherit: false))
+            .Prepend(typeof(PermissionDefinitions))));
+
+    private static Dictionary<string, IReadOnlyList<string>?> Collect(IEnumerable<global::System.Type> sets)
     {
-        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy))
+        var result = new Dictionary<string, IReadOnlyList<string>?>();
+        foreach (var set in sets)
         {
-            if (field.IsLiteral && !field.IsInitOnly && field.FieldType == typeof(string))
+            Collect(set, null, result);
+        }
+
+        return result;
+    }
+
+    private static void Collect(global::System.Type type, IReadOnlyList<string>? inheritedRoles, Dictionary<string, IReadOnlyList<string>?> result)
+    {
+        var typeRoles = type.GetCustomAttribute<DefaultRolesAttribute>(inherit: false)?.Roles ?? inheritedRoles;
+
+        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+        {
+            if (field.IsLiteral && field.FieldType == typeof(string))
             {
-                var value = (string)field.GetRawConstantValue()!;
-                yield return value;
+                result.Add((string)field.GetRawConstantValue()!, field.GetCustomAttribute<DefaultRolesAttribute>()?.Roles ?? typeRoles);
             }
         }
 
         foreach (var nested in type.GetNestedTypes(BindingFlags.Public | BindingFlags.Static))
         {
-            foreach (var value in CollectConstants(nested))
-            {
-                yield return value;
-            }
+            Collect(nested, typeRoles, result);
         }
     }
 }

@@ -12,51 +12,6 @@ using System.Threading.Tasks;
 
 namespace DevInstance.DevCoreApp.Tests.Server.Database.Core;
 
-/// <summary>
-/// A sample entity implementing IOrganizationScoped for testing the global query filter.
-/// </summary>
-public class TestScopedEntity : DatabaseObject, IOrganizationScoped
-{
-    public string Title { get; set; } = string.Empty;
-    public Guid OrganizationId { get; set; }
-}
-
-/// <summary>
-/// Test DbContext that adds a TestScopedEntity DbSet and inherits the global query filters
-/// from ApplicationDbContext.
-/// </summary>
-public class TestApplicationDbContext : ApplicationDbContext
-{
-    public DbSet<TestScopedEntity> TestScopedEntities { get; set; }
-
-    public TestApplicationDbContext(DbContextOptions options, IOperationContext operationContext)
-        : base(options, operationContext)
-    {
-    }
-
-    protected override void OnModelCreating(ModelBuilder builder)
-    {
-        base.OnModelCreating(builder);
-
-        builder.Entity<TestScopedEntity>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-        });
-    }
-}
-
-/// <summary>
-/// Mutable IOperationContext for tests.
-/// </summary>
-public class TestOperationContext : IOperationContext
-{
-    public Guid? UserId { get; set; }
-    public Guid? PrimaryOrganizationId { get; set; }
-    public IReadOnlySet<Guid> VisibleOrganizationIds { get; set; } = new HashSet<Guid>();
-    public string? IpAddress { get; set; }
-    public string? CorrelationId { get; set; }
-}
-
 public class OrganizationQueryFilterTests
 {
     private static readonly Guid RootOrgId = Guid.NewGuid();

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>DevInstance.DevCoreApp.Server.Integrations.Email.Graph.Tests</AssemblyName>
+        <RootNamespace>DevInstance.DevCoreApp.Server.Integrations.Email.Graph.Tests</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <Configurations>Debug;Release;ServiceMocks</Configurations>
+    </PropertyGroup>
+
+    <!--
+      Separate from WebService.Tests so the Microsoft.Graph package stays confined to the adapter
+      and its own tests, rather than leaking into the test project for the rest of the server.
+      The assembly name matches the InternalsVisibleTo in the adapter's AssemblyInfo.cs.
+    -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.3.0" />
+        <PackageReference Include="xunit.v3" Version="3.2.2" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\..\src\Server\Integrations\Email\Graph\EmailIntegration.Graph.csproj" />
+    </ItemGroup>
+
+</Project>

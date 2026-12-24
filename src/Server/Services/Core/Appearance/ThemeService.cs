@@ -4,6 +4,7 @@ using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Settings;
 using DevInstance.LogScope;
 using DevInstance.WebServiceToolkit.Exceptions;
+using Microsoft.Extensions.Options;
 
 namespace DevInstance.DevCoreApp.Server.Services.Core.Appearance;
 
@@ -14,18 +15,16 @@ public class ThemeService : IThemeService
     private const string Key = "Theme";
     private const string DefaultTheme = "System";
 
-    private static readonly HashSet<string> ValidThemes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Light", "Dark", "System"
-    };
+    private readonly List<string> _validThemes;
 
     private readonly ISettingsService _settingsService;
     private readonly IScopeLog _log;
 
-    public ThemeService(IScopeManager logManager, ISettingsService settingsService)
+    public ThemeService(IScopeManager logManager, ISettingsService settingsService, IOptions<AppearanceOptions> options)
     {
         _log = logManager.CreateLogger(this);
         _settingsService = settingsService;
+        _validThemes = ["Light", "Dark", "System", .. options.Value.ProductThemes];
     }
 
     public async Task<ServiceActionResult<string>> GetUserThemeAsync()
@@ -43,13 +42,9 @@ public class ThemeService : IThemeService
     {
         using var l = _log.TraceScope();
 
-        if (string.IsNullOrWhiteSpace(theme) || !ValidThemes.Contains(theme))
-        {
-            throw new BadRequestException($"Invalid theme '{theme}'. Valid values: Light, Dark, System.");
-        }
-
-        // Normalize casing
-        var normalized = ValidThemes.First(t => t.Equals(theme, StringComparison.OrdinalIgnoreCase));
+        // Also normalizes the casing.
+        var normalized = _validThemes.FirstOrDefault(t => t.Equals(theme, StringComparison.OrdinalIgnoreCase))
+            ?? throw new BadRequestException($"Invalid theme '{theme}'. Valid values: {string.Join(", ", _validThemes)}.");
 
         await _settingsService.SetAsync(Category, Key, normalized);
 

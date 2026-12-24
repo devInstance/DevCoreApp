@@ -92,72 +92,29 @@ public static class SearchHighlighter
         }
         return ranges.ToArray();
     }
-}
-
-/// <summary>Declares which view-model fields a list highlights and how each is matched.</summary>
-public sealed class SearchHighlightBuilder<T> where T : IModelItem
-{
-    private readonly List<(string Field, Func<T, string?> Selector, Func<string, HighlightRange[]> Find)> fields = new();
-
-    internal SearchHighlightBuilder(string search)
-    {
-        Search = search;
-    }
-
-    /// <summary>The term being highlighted, as the service received it.</summary>
-    public string Search { get; }
 
     /// <summary>
-    /// How <see cref="Text"/> fields compare. Case-insensitive by default, like the queries'
-    /// <c>Search()</c> (<c>column.ToLower().Contains(term)</c>); change it only together with the query.
+    /// Sorts <paramref name="ranges"/> and merges overlapping or touching ones, so highlights for
+    /// several search words ("an" and "ann" in "Ann") render as one span each.
     /// </summary>
-    public StringComparison Comparison { get; set; } = StringComparison.OrdinalIgnoreCase;
-
-    /// <summary>Highlights occurrences of the term in a text field.</summary>
-    /// <param name="field">The DTO property name — use <c>nameof</c>.</param>
-    public SearchHighlightBuilder<T> Text(string field, Func<T, string?> selector) =>
-        Custom(field, selector, value => SearchHighlighter.FindText(value, Search, Comparison));
-
-    /// <summary>
-    /// Highlights a formatted phone number: the term as typed, plus its digits ignoring separators
-    /// once it has at least <paramref name="minDigits"/> of them (the query's own guard).
-    /// </summary>
-    public SearchHighlightBuilder<T> Phone(string field, Func<T, string?> selector, int minDigits = 3)
+    public static HighlightRange[] Merge(IEnumerable<HighlightRange> ranges)
     {
-        var digits = Search.PhoneDigits();
-        return Custom(field, selector, value =>
+        var merged = new List<HighlightRange>();
+        foreach (var r in ranges.OrderBy(r => r.Start).ThenByDescending(r => r.Length))
         {
-            var text = SearchHighlighter.FindText(value, Search, Comparison);
-            // The literal and the digit match are often the same span ("123-45"); report it once.
-            return digits.Length >= minDigits
-                ? text.Concat(SearchHighlighter.FindDigits(value, digits))
-                      .DistinctBy(r => (r.Start, r.Length))
-                      .OrderBy(r => r.Start)
-                      .ToArray()
-                : text;
-        });
-    }
-
-    /// <summary>Highlights a field with a caller-supplied matcher.</summary>
-    public SearchHighlightBuilder<T> Custom(string field, Func<T, string?> selector, Func<string, HighlightRange[]> find)
-    {
-        fields.Add((field, selector, find));
-        return this;
-    }
-
-    internal Dictionary<string, HighlightRange[]> Compute(T item)
-    {
-        var result = new Dictionary<string, HighlightRange[]>();
-        foreach (var (field, selector, find) in fields)
-        {
-            var value = selector(item);
-            if (string.IsNullOrEmpty(value))
-                continue;
-
-            var ranges = find(value);
-            if (ranges.Length > 0)
-                result[field] = ranges;
+            if (merged.Count > 0)
+            {
+                var last = merged[^1];
+                var lastEnd = last.Start + last.Length;
+                if (r.Start <= lastEnd)
+                {
+                    var end = Math.Max(lastEnd, r.Start + r.Length);
+                    merged[^1] = new HighlightRange(last.Start, end - last.Start);
+                    continue;
+                }
+            }
+            merged.Add(r);
         }
-        return result;
+        return merged.ToArray();
     }
 }

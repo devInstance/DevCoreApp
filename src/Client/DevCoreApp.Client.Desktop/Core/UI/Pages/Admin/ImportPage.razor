@@ -106,8 +106,9 @@
             <table class="table table-sm" style="max-width: 700px;">
                 <thead>
                     <tr>
-                        <th style="width: 50%;">Source Column (from file)</th>
-                        <th style="width: 50%;">Target Field</th>
+                        <th style="width: 30%;">Source Column (from file)</th>
+                        <th style="width: 30%;">First Value</th>
+                        <th style="width: 40%;">Target Field</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -117,16 +118,30 @@
                         {
                             <tr class="@(string.IsNullOrEmpty(mapping.TargetField) ? "table-warning" : "")">
                                 <td>@mapping.SourceColumnName</td>
+                                <td class="text-muted text-truncate" style="max-width: 0;" title="@SampleFor(mapping)">@SampleFor(mapping)</td>
                                 <td>
                                     <select class="form-select form-select-sm" @bind="mapping.TargetField">
                                         <option value="">— Skip —</option>
                                         @if (ImportFields != null)
                                         {
-                                            @foreach (var field in ImportFields)
+                                            @foreach (var group in ImportFields.GroupBy(f => f.Group))
                                             {
-                                                <option value="@field.Field">
-                                                    @field.Label @(field.IsRequired ? "*" : "")
-                                                </option>
+                                                @if (string.IsNullOrEmpty(group.Key))
+                                                {
+                                                    @foreach (var field in group)
+                                                    {
+                                                        <option value="@field.Field">@field.Label @(field.IsRequired ? "*" : "")</option>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <optgroup label="@group.Key">
+                                                        @foreach (var field in group)
+                                                        {
+                                                            <option value="@field.Field">@field.Label @(field.IsRequired ? "*" : "")</option>
+                                                        }
+                                                    </optgroup>
+                                                }
                                             }
                                         }
                                     </select>

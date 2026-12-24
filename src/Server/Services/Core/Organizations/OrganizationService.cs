@@ -152,6 +152,10 @@ public class OrganizationService : BaseService, IOrganizationService
         org.Type = item.Type;
         org.SortOrder = item.SortOrder;
         org.Settings = item.Settings;
+        org.Location = item.Location;
+        org.ContactPerson = item.ContactPerson;
+        org.ContactPhone = item.ContactPhone.NormalizePhoneOrNull();
+        org.ContactEmail = item.ContactEmail;
         org.IsActive = true;
 
         if (parent != null)
@@ -201,6 +205,10 @@ public class OrganizationService : BaseService, IOrganizationService
         org.Type = item.Type;
         org.SortOrder = item.SortOrder;
         org.Settings = item.Settings;
+        org.Location = item.Location;
+        org.ContactPerson = item.ContactPerson;
+        org.ContactPhone = item.ContactPhone.NormalizePhoneOrNull();
+        org.ContactEmail = item.ContactEmail;
 
         if (codeChanged)
         {

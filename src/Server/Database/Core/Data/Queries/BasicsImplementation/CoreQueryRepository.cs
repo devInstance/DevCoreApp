@@ -1,4 +1,6 @@
-﻿using System;
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
 using System.Threading.Tasks;
 using DevInstance.LogScope;
 using DevInstance.DevCoreApp.Server.Database.Core;
@@ -128,6 +130,33 @@ public class CoreQueryRepository : IQueryRepository, IDisposable
         return new CoreFeatureFlagQuery(LogManager, TimeProvider, DB, currentProfile);
     }
 
+    public IPersonalAccessTokenQuery GetPersonalAccessTokenQuery(UserProfile currentProfile)
+    {
+        return new CorePersonalAccessTokenQuery(LogManager, TimeProvider, DB, currentProfile);
+    }
+
+    public IOAuthClientQuery GetOAuthClientQuery(UserProfile currentProfile)
+    {
+        return new CoreOAuthClientQuery(LogManager, TimeProvider, DB, currentProfile);
+    }
+
+    public IOAuthAuthorizationRequestQuery GetOAuthAuthorizationRequestQuery(UserProfile currentProfile)
+    {
+        return new CoreOAuthAuthorizationRequestQuery(LogManager, TimeProvider, DB, currentProfile);
+    }
+
+    public IOAuthGrantQuery GetOAuthGrantQuery(UserProfile currentProfile)
+    {
+        return new CoreOAuthGrantQuery(LogManager, TimeProvider, DB, currentProfile);
+    }
+
+    public IOAuthTokenQuery GetOAuthTokenQuery(UserProfile currentProfile)
+    {
+        return new CoreOAuthTokenQuery(LogManager, TimeProvider, DB, currentProfile);
+    }
+
+    public Task SaveChangesAsync() => DB.SaveChangesAsync();
+
     public IApiKeyQuery GetApiKeyQuery(UserProfile currentProfile)
     {
         return new CoreApiKeyQuery(LogManager, TimeProvider, DB, currentProfile);
@@ -166,5 +195,20 @@ public class CoreQueryRepository : IQueryRepository, IDisposable
     public IRolePermissionQuery GetRolePermissionQuery(UserProfile currentProfile)
     {
         return new CoreRolePermissionQuery(LogManager, TimeProvider, DB, currentProfile);
+    }
+
+    private static readonly ConcurrentDictionary<Type, Type> ProductQueries = new();
+
+    public TQuery GetQuery<TQuery>(UserProfile currentProfile) where TQuery : class
+    {
+        var implementation = ProductQueries.GetOrAdd(typeof(TQuery), static query =>
+        {
+            var found = query.Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false } && query.IsAssignableFrom(t)).ToList();
+            return found.Count == 1
+                ? found[0]
+                : throw new InvalidOperationException($"Expected one class that implements {query.Name}, found {found.Count}.");
+        });
+
+        return (TQuery)Activator.CreateInstance(implementation, LogManager, TimeProvider, DB, currentProfile)!;
     }
 }

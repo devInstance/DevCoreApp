@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Library</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>DevInstance.DevCoreApp.Server.Integrations.Email.Graph</AssemblyName>
+        <RootNamespace>DevInstance.DevCoreApp.Server.Integrations.Email.Graph</RootNamespace>
+        <Configurations>Debug;Release;ServiceMocks</Configurations>
+    </PropertyGroup>
+
+    <!--
+      The Microsoft Graph adapter. This is the ONLY project in the solution allowed to
+      reference Microsoft.Graph. Every Graph type stays internal to this assembly: the public
+      surface is IMailProvider and the port's own model types.
+    -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Graph" Version="6.12.0" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
+        <!--
+          Direct reference purely to lift the transitive Microsoft.Kiota.Abstractions that
+          Microsoft.Graph 5.105.0 pulls in (1.21.1), which carries the high-severity advisory
+          GHSA-7j59-v9qr-6fq9. Remove this pin once Microsoft.Graph itself depends on a fixed
+          version — it exists to override a vulnerable transitive, not because we use Kiota
+          directly.
+        -->
+        <PackageReference Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Abstractions\EmailIntegration.Abstractions.csproj" />
+    </ItemGroup>
+
+</Project>

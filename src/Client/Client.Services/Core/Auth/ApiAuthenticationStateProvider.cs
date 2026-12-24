@@ -1,25 +1,17 @@
 using System.Security.Claims;
 using DevInstance.DevCoreApp.Client.Services.Core.Me;
 using DevInstance.DevCoreApp.Client.Services.Core.Time;
+using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags;
 using DevInstance.DevCoreApp.Shared.Model.Core.Permissions;
 using DevInstance.DevCoreApp.Shared.Model.Core.UserAdmin;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace DevInstance.DevCoreApp.Client.Services.Core.Auth;
 
-/// <summary>The signed-in user as the UI sees them (from <c>GET api/me</c>).</summary>
-public interface ICurrentUserState
-{
-    /// <summary>Null when signed out or not loaded yet.</summary>
-    CurrentUserItem? User { get; }
-
-    /// <summary>Re-reads <c>api/me</c>, e.g. after the user edits their profile.</summary>
-    void Reload();
-}
-
 /// <summary>
 /// Builds the authentication state from <c>GET api/me</c> whenever a session exists. Roles become
-/// role claims and permissions become <see cref="PermissionClaims.Type"/> claims, so
+/// role claims, permissions become <see cref="PermissionClaims.Type"/> claims and enabled feature flags
+/// <see cref="FeatureClaims.Type"/> claims, so
 /// <c>&lt;AuthorizeView Policy="Admin.Users.View"&gt;</c> works exactly as on the server. These are
 /// for showing and hiding UI only — every endpoint enforces its own policy.
 /// Also applies the user's time zone to <see cref="ILocalTimeService"/>.
@@ -89,6 +81,7 @@ public sealed class ApiAuthenticationStateProvider : AuthenticationStateProvider
 
         claims.AddRange(user.Roles.Select(r => new Claim(ClaimTypes.Role, r)));
         claims.AddRange(user.Permissions.Select(p => new Claim(PermissionClaims.Type, p)));
+        claims.AddRange((user.Features ?? Array.Empty<string>()).Select(f => new Claim(FeatureClaims.Type, f)));
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "jwt", ClaimTypes.Name, ClaimTypes.Role));
     }

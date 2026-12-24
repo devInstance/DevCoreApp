@@ -649,7 +649,8 @@ DevCoreApp/
 │   │   │       ├── Admin/
 │   │   │       │   ├── UsersPage.razor
 │   │   │       │   ├── RolesPage.razor
-│   │   │       │   ├── OrganizationTreePage.razor
+│   │   │       │   ├── OrganizationIndex.razor
+│   │   │       │   ├── OrganizationDetail.razor
 │   │   │       │   ├── JobDashboardPage.razor
 │   │   │       │   └── EmailLogPage.razor
 │   │   │       ├── Program.cs

@@ -19,6 +19,7 @@ using DevInstance.DevCoreApp.Server.Api.Core.Logging;
 using DevInstance.DevCoreApp.Server.Api.Core.Controllers;
 using DevInstance.DevCoreApp.Server.Api.Core.Health;
 using DevInstance.DevCoreApp.Server.Api.Core.Hosting;
+using DevInstance.DevCoreApp.Server.Api.Core.Mcp;
 using DevInstance.DevCoreApp.Server.Api.Core.Middleware;
 using DevInstance.DevCoreApp.Server.Database.Core;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
@@ -222,10 +223,21 @@ public class Program
 
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+        // MCP endpoint for AI clients (Mcp in appsettings; off by default). Products add tools with
+        // AddMcpTools<T>() / AddMcpToolsFromAssembly(...) from an IAppModule.
+        builder.Services.AddCoreMcpServer(builder.Configuration);
+
         builder.Services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database", tags: new[] { "ready" })
             .AddCheck<BackgroundWorkerHealthCheck>("background-worker", tags: new[] { "ready" })
             .AddCheck<StuckEmailsHealthCheck>("stuck-emails", tags: new[] { "ready" });
+
+        // The product's own registrations (App/), last so that they can replace a shared one.
+        var modules = AppModules.Find(typeof(Program).Assembly);
+        foreach (var module in modules)
+        {
+            module.AddServices(builder);
+        }
 
         var app = builder.Build();
 
@@ -309,6 +321,14 @@ public class Program
             Predicate = check => check.Tags.Contains("ready"),
             ResponseWriter = HealthCheckResponseWriter.WriteAsync
         });
+
+        // No-op unless Mcp:Enabled.
+        app.MapCoreMcpServer();
+
+        foreach (var module in modules)
+        {
+            module.MapEndpoints(app);
+        }
 
         // WASM client routes (index.html fallbacks) — after every server endpoint.
         app.MapWasmClients();

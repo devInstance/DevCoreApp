@@ -6,7 +6,8 @@ features go. It talks to the server only through `/api` (JWT), exactly like Desk
 
 Also read: the root [`CLAUDE.md`](../../../CLAUDE.md) (Core/App split, naming), the wire contract
 in [`docs/Api.md`](../../../docs/Api.md), and the Desktop [`CLAUDE.md`](../DevCoreApp.Client.Desktop/CLAUDE.md).
-Pages, client services, dates and authorization follow the same rules as Desktop.
+Pages, client services, dates and authorization follow the same rules as Desktop, including
+"Calling services from a page" (success work in the handler, several calls in one `BeginServiceCall()` chain).
 
 ## Run
 

@@ -1,10 +1,12 @@
 @inherits LayoutComponentBase
+@using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags
 
 @implements IServiceExecutionHost
 @implements IDisposable
 
 @inject NavigationManager Navigation
 @inject IAuthService Auth
+@inject DesktopExtensions Extensions
 
 <CascadingValue Value="this" IsFixed="true">
     <div class="app-container">
@@ -47,6 +49,14 @@
                                             <i class="bi bi-person me-2"></i>Profile
                                         </a>
                                     </li>
+                                    <AuthorizeView Context="mcp" Policy="@FeatureClaims.Policy(FeatureClaims.Mcp)">
+                                        <li>
+                                            <a class="dropdown-item" href="user/access-tokens">
+                                                <i class="bi bi-person-badge me-2"></i>Access tokens
+                                            </a>
+                                        </li>
+                                    </AuthorizeView>
+                                    <ExtensionSlot Components="Extensions.UserMenu" />
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
                                         <button type="button" class="dropdown-item" @onclick="SignOutAsync">

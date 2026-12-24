@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Library</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>DevInstance.DevCoreApp.Server.Integrations.Calendar.Graph</AssemblyName>
+        <RootNamespace>DevInstance.DevCoreApp.Server.Integrations.Calendar.Graph</RootNamespace>
+        <Configurations>Debug;Release;ServiceMocks</Configurations>
+    </PropertyGroup>
+
+    <!--
+      The Microsoft Graph calendar adapter. Along with EmailIntegration.Graph, one of only two
+      projects allowed to reference Microsoft.Graph. Every Graph type stays internal to this
+      assembly: the public surface is ICalendarProvider and its factory.
+    -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Graph" Version="6.12.0" />
+        <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
+        <!--
+          Direct reference purely to lift the transitive Microsoft.Kiota.Abstractions that
+          Microsoft.Graph pulls in, matching the pin in EmailIntegration.Graph (GHSA-7j59-v9qr-6fq9).
+          Remove once Microsoft.Graph depends on a fixed version.
+        -->
+        <PackageReference Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Abstractions\CalendarIntegration.Abstractions.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -88,4 +88,31 @@ public class SearchHighlighterTests
         // Two digits are below the query's guard; only the literal "55" matches.
         Assert.Equal(new[] { (1, 2) }, Spans(list.HighlightsFor("a", nameof(Row.Phone))));
     }
+
+    [Fact]
+    public void each_search_word_is_highlighted()
+    {
+        var list = PagedList.Create(new[] { new Row { Id = "a", Name = "Yuriy Frankiv" } });
+
+        list.WithHighlights("frankiv YURIY", h => h.Text(nameof(Row.Name), r => r.Name));
+        Assert.Equal(new[] { (0, 5), (6, 7) }, Spans(list.HighlightsFor("a", nameof(Row.Name))));
+    }
+
+    [Fact]
+    public void overlapping_word_matches_merge_into_one_span()
+    {
+        var list = PagedList.Create(new[] { new Row { Id = "a", Name = "Annabel" } });
+
+        list.WithHighlights("ann nab", h => h.Text(nameof(Row.Name), r => r.Name));
+        Assert.Equal(new[] { (0, 5) }, Spans(list.HighlightsFor("a", nameof(Row.Name))));
+    }
+
+    [Fact]
+    public void phone_words_typed_with_spaces_each_match_by_digits()
+    {
+        var list = PagedList.Create(new[] { new Row { Id = "a", Phone = "(555) 123-4567" } });
+
+        list.WithHighlights("555 123 4567", h => h.Phone(nameof(Row.Phone), r => r.Phone));
+        Assert.Equal(new[] { (1, 3), (6, 3), (10, 4) }, Spans(list.HighlightsFor("a", nameof(Row.Phone))));
+    }
 }

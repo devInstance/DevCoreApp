@@ -109,40 +109,24 @@ public partial class ImportPage
 
         BufferedFileStream.Position = 0;
 
-        await Host.ServiceReadAsync(
-            async () => await ImportExportService.ParseHeadersAsync(BufferedFileStream, BufferedFileName),
-            result =>
+        var ready = await Host.BeginServiceCall()
+            .DispatchCall(async () => await ImportExportService.ParseHeadersAsync(BufferedFileStream, BufferedFileName), result =>
             {
                 ParseResult = result;
                 ParsedHeaders = result.Headers;
-            }
-        );
-
-        if (Host.IsError || ParsedHeaders == null)
-        {
-            return;
-        }
-
-        // Field list and the organization requirement are server calls in the WASM client, so
-        // they run after the parse rather than inside its callback.
-        await Host.ServiceReadAsync(
-            async () => await ImportExportService.GetImportFieldsAsync(SelectedEntityType),
-            fields => ImportFields = fields);
-        await Host.ServiceReadAsync(
-            async () => await ImportExportService.RequiresOrganizationSelectionAsync(),
-            requires => RequiresOrganization = requires);
+            })
+            .DispatchCall(async () => await ImportExportService.GetImportFieldsAsync(SelectedEntityType), fields => ImportFields = fields)
+            .DispatchCall(async () => await ImportExportService.RequiresOrganizationSelectionAsync(), requires => RequiresOrganization = requires)
+            .ExecuteAsync();
+        if (!ready) return;
 
         AutoMapColumns();
         DetectUnmappedColumns();
         CurrentStep = ImportWizardStep.MapColumns;
 
-        // Load organizations after the parse completes (avoid nesting ServiceReadAsync)
         if (RequiresOrganization)
         {
-            await Host.ServiceReadAsync(
-                async () => await OrganizationService.GetTreeAsync(),
-                tree => AvailableOrganizations = tree
-            );
+            await Host.ServiceReadAsync(async () => await OrganizationService.GetTreeAsync(), tree => AvailableOrganizations = tree);
         }
     }
 
@@ -150,23 +134,28 @@ public partial class ImportPage
     {
         if (ParsedHeaders == null || ImportFields == null) return;
 
-        ColumnMappings = new List<ImportColumnMappingItem>();
-
-        for (int i = 0; i < ParsedHeaders.Count; i++)
-        {
-            var header = ParsedHeaders[i];
-            var matchedField = ImportFields.FirstOrDefault(f =>
-                string.Equals(f.Field, header, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(f.Label, header, StringComparison.OrdinalIgnoreCase));
-
-            ColumnMappings.Add(new ImportColumnMappingItem
+        ColumnMappings = ParsedHeaders
+            .Select((header, i) => new ImportColumnMappingItem
             {
                 SourceColumnIndex = i,
                 SourceColumnName = header,
-                TargetField = matchedField?.Field
-            });
+                TargetField = ImportFields.FirstOrDefault(f => Same(f.Field, header) || Same(f.Label, header))?.Field
+            })
+            .ToList();
+
+        // Then by alias, for fields that no column names directly.
+        foreach (var mapping in ColumnMappings.Where(m => m.TargetField == null))
+        {
+            mapping.TargetField = ImportFields.FirstOrDefault(f =>
+                f.Aliases.Any(a => Same(a, mapping.SourceColumnName)) &&
+                ColumnMappings.All(m => m.TargetField != f.Field))?.Field;
         }
+
+        static bool Same(string a, string b) => string.Equals(a, b.Trim(), StringComparison.OrdinalIgnoreCase);
     }
+
+    private string SampleFor(ImportColumnMappingItem mapping) =>
+        ParseResult?.SampleValues.ElementAtOrDefault(mapping.SourceColumnIndex) ?? string.Empty;
 
     private void DetectUnmappedColumns()
     {
@@ -392,12 +381,11 @@ public partial class ImportPage
     // client and handed to the browser as bytes.
     private async Task DownloadTemplateAsync(ExportFileFormat format)
     {
-        ExportDownloadResult? file = null;
-        await Host.ServiceReadAsync(async () => await ImportExportService.DownloadTemplateAsync(SelectedEntityType, format), r => file = r);
-        if (file == null) return;
-
-        using var buffer = new MemoryStream();
-        await file.Stream.CopyToAsync(buffer);
-        await JS.InvokeVoidAsync("downloadFileFromBytes", file.FileName, file.ContentType, buffer.ToArray());
+        await Host.ServiceReadAsync(async () => await ImportExportService.DownloadTemplateAsync(SelectedEntityType, format), sucessAsync: async file =>
+        {
+            using var buffer = new MemoryStream();
+            await file.Stream.CopyToAsync(buffer);
+            await JS.InvokeVoidAsync("downloadFileFromBytes", file.FileName, file.ContentType, buffer.ToArray());
+        });
     }
 }

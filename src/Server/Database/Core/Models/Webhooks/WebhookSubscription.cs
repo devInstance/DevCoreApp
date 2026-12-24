@@ -7,6 +7,7 @@ public class WebhookSubscription : DatabaseObject
 {
     public string EventType { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
+    [AuditExclude]
     public string Secret { get; set; } = string.Empty;
     public Guid? OrganizationId { get; set; }
     public Guid CreatedById { get; set; }

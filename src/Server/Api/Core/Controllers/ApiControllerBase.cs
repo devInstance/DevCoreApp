@@ -1,7 +1,6 @@
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.LogScope;
 using DevInstance.WebServiceToolkit.Controllers;
-using DevInstance.WebServiceToolkit.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DevInstance.DevCoreApp.Server.Api.Core.Controllers;
@@ -50,35 +49,6 @@ public abstract class ApiControllerBase : ControllerBase
         return HttpContext?.RequestServices.GetService<IScopeManager>()?.CreateLogger(this);
     }
 
-    /// <summary>
-    /// Returns the result of a successful call, or throws the WebServiceToolkit exception that
-    /// maps a failed one to its HTTP status:
-    /// not authorized → 403 (the caller already passed authentication to reach the action);
-    /// validation error → 400 naming the property; general error → 422;
-    /// unknown/exception → 500 with the message hidden outside Development.
-    /// </summary>
-    protected static T Unwrap<T>(ServiceActionResult<T> result)
-    {
-        if (result.Success)
-        {
-            return result.Result!;
-        }
-
-        if (!result.IsAuthorized)
-        {
-            throw new ForbiddenException();
-        }
-
-        var error = result.Errors?.FirstOrDefault();
-        var message = error?.Message ?? "The operation failed.";
-
-        throw error?.ErrorType switch
-        {
-            ServiceActionErrorType.Validation when !string.IsNullOrEmpty(error.PropertyName)
-                => new BadRequestException(message, error.PropertyName),
-            ServiceActionErrorType.Validation => new BadRequestException(message),
-            ServiceActionErrorType.General => new UnprocessableEntityException(message),
-            _ => new InvalidOperationException(message)
-        };
-    }
+    /// <summary>The result, or the exception for its HTTP status; see <see cref="ServiceActionResultExtensions"/>.</summary>
+    protected static T Unwrap<T>(ServiceActionResult<T> result) => result.GetResultOrThrow();
 }

@@ -72,19 +72,14 @@ public partial class EditUser
 
     protected override async Task OnInitializedAsync()
     {
-        await Host.ServiceReadAsync(
-            async () => await UserService.GetAvailableRolesAsync(),
-            (roles) => AvailableRoles = roles
-        );
-
-        await Host.ServiceReadAsync(
-            async () => await UserService.GetAsync(UserId),
-            (user) =>
+        await Host.BeginServiceCall()
+            .DispatchCall(async () => await UserService.GetAvailableRolesAsync(), roles => AvailableRoles = roles)
+            .DispatchCall(async () => await UserService.GetAsync(UserId), user =>
             {
                 Input = user;
                 SelectedRole = user.Roles.Split(',').FirstOrDefault()?.Trim() ?? "";
-            }
-        );
+            })
+            .ExecuteAsync();
     }
 
     private async Task SetActiveTab(string tab)
@@ -164,11 +159,10 @@ public partial class EditUser
                 NewPassword = "";
                 ConfirmNewPassword = "";
                 AccessNotice = "Password set. The email address was confirmed at the same time, so the user can sign in now.";
-            }
+            },
+            // The account is very likely usable now — reload so the badges and the link agree with it.
+            sucessAsync: _ => LoadAccessTab()
         );
-
-        // The account is very likely usable now — reload so the badges and the link agree with it.
-        await LoadAccessTab();
     }
 
     // ── Profile ──
@@ -186,13 +180,8 @@ public partial class EditUser
         if (Input == null) return;
 
         await Host.ServiceSubmitAsync(
-            async () => await UserService.UpdateUserAsync(UserId, Input, SelectedRole)
-        );
-
-        if (!Host.IsError)
-        {
-            NavigationManager.NavigateTo("/admin/users");
-        }
+            async () => await UserService.UpdateUserAsync(UserId, Input, SelectedRole),
+            success: _ => NavigationManager.NavigateTo("/admin/users"));
     }
 
     // ── Profile Picture ──
@@ -218,33 +207,26 @@ public partial class EditUser
         if (Input == null) return;
 
         await Host.ServiceSubmitAsync(
-            async () => await UserService.DeleteProfilePictureAsync(UserId)
-        );
-
-        if (!Host.IsError)
-        {
-            Input.HasProfilePicture = false;
-            Input.ProfilePictureUrl = null;
-            Input.ProfilePictureThumbnailUrl = null;
-        }
+            async () => await UserService.DeleteProfilePictureAsync(UserId),
+            success: _ =>
+            {
+                Input.HasProfilePicture = false;
+                Input.ProfilePictureUrl = null;
+                Input.ProfilePictureThumbnailUrl = null;
+            });
     }
 
     // ── Organizations ──
 
     private async Task LoadOrganizationsTab()
     {
-        await Host.ServiceReadAsync(
-            async () => await UserService.GetUserOrganizationsAsync(UserId),
-            (orgs) => UserOrganizations = orgs
-        );
+        var load = Host.BeginServiceCall()
+            .DispatchCall(async () => await UserService.GetUserOrganizationsAsync(UserId), orgs => UserOrganizations = orgs);
 
         if (OrganizationService != null)
-        {
-            await Host.ServiceReadAsync(
-                async () => await OrganizationService.GetTreeAsync(),
-                (tree) => AvailableOrganizations = tree
-            );
-        }
+            load = load.DispatchCall(async () => await OrganizationService.GetTreeAsync(), tree => AvailableOrganizations = tree);
+
+        await load.ExecuteAsync();
     }
 
     private void ShowAddOrgModal()
@@ -325,21 +307,22 @@ public partial class EditUser
 
     private async Task LoadOverridesTab()
     {
+        var load = Host.BeginServiceCall();
+
         if (RoleManagementService != null)
         {
-            await Host.ServiceReadAsync(
+            load = load.DispatchCall(
                 async () => await RoleManagementService.GetAllPermissionsAsync(),
-                (perms) =>
+                perms =>
                 {
                     AllPermissions = perms;
                     BuildOverrideGroups();
-                }
-            );
+                });
         }
 
-        await Host.ServiceReadAsync(
+        await load.DispatchCall(
             async () => await UserService.GetUserPermissionOverridesAsync(UserId),
-            (overrides) =>
+            overrides =>
             {
                 OverrideStates ??= new();
                 // Initialize all as "inherit"
@@ -355,8 +338,7 @@ public partial class EditUser
                 {
                     OverrideStates[ov.PermissionKey] = ov.IsGranted ? "grant" : "deny";
                 }
-            }
-        );
+            }).ExecuteAsync();
     }
 
     private void BuildOverrideGroups()

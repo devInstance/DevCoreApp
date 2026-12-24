@@ -18,6 +18,7 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.FeatureFlags;
 public class FeatureFlagService : IFeatureFlagService
 {
     private const string CachePrefix = "featureflag:";
+    private const string NamesCacheKey = "featureflags:names";
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
 
     private readonly IQueryRepositoryFactory? _repositoryFactory;
@@ -49,34 +50,82 @@ public class FeatureFlagService : IFeatureFlagService
         // costs nothing until its first query, so a cache hit still opens no connection.
         await using var repo = _repositoryFactory.Create();
 
+        return Evaluate(name, await LoadAsync(repo, _cache, name), await GetUserPublicIdAsync(repo));
+    }
+
+    public async Task<IReadOnlyList<string>> GetEnabledFlagsAsync()
+    {
+        using var l = _log.TraceScope();
+
+        if (_repositoryFactory == null || _cache == null)
+            return [];
+
+        await using var repo = _repositoryFactory.Create();
+
+        if (!_cache.TryGetValue(NamesCacheKey, out List<string>? names) || names == null)
+        {
+            names = await repo.GetFeatureFlagQuery(null!)
+                .Select()
+                .Select(f => f.Name)
+                .Distinct()
+                .ToListAsync();
+
+            _cache.Set(NamesCacheKey, names, CacheDuration);
+        }
+
+        if (names.Count == 0)
+            return [];
+
+        var userPublicId = await GetUserPublicIdAsync(repo);
+        var enabled = new List<string>();
+        foreach (var name in names.OrderBy(n => n, StringComparer.Ordinal))
+        {
+            if (Evaluate(name, await LoadAsync(repo, _cache, name), userPublicId))
+                enabled.Add(name);
+        }
+        return enabled;
+    }
+
+    private static async Task<List<FeatureFlag>> LoadAsync(IQueryRepository repo, IMemoryCache cache, string name)
+    {
         var cacheKey = $"{CachePrefix}{name}";
 
-        if (!_cache.TryGetValue(cacheKey, out List<FeatureFlag>? flags))
+        if (!cache.TryGetValue(cacheKey, out List<FeatureFlag>? flags))
         {
             flags = await repo.GetFeatureFlagQuery(null!)
                 .ByNameForEvaluation(name)
                 .Select()
                 .ToListAsync();
 
-            _cache.Set(cacheKey, flags, CacheDuration);
+            cache.Set(cacheKey, flags, CacheDuration);
         }
 
-        if (flags == null || flags.Count == 0)
+        return flags ?? [];
+    }
+
+    private async Task<string?> GetUserPublicIdAsync(IQueryRepository repo)
+    {
+        if (_operationContext?.UserId is not { } userId)
+            return null;
+
+        return await repo.GetUserProfilesQuery(null!)
+            .Select()
+            .Where(u => u.Id == userId)
+            .Select(u => u.PublicId)
+            .FirstOrDefaultAsync();
+    }
+
+    private bool Evaluate(string name, List<FeatureFlag> flags, string? currentUserPublicId)
+    {
+        if (flags.Count == 0)
             return false;
 
         var currentUserId = _operationContext?.UserId;
         var currentOrgId = _operationContext?.PrimaryOrganizationId;
-        string? currentUserPublicId = null;
 
         // 1. User allowlist check
         if (currentUserId.HasValue)
         {
-            currentUserPublicId = await repo.GetUserProfilesQuery(null!)
-                .Select()
-                .Where(u => u.Id == currentUserId.Value)
-                .Select(u => u.PublicId)
-                .FirstOrDefaultAsync();
-
             var userId = currentUserId.Value.ToString();
             foreach (var flag in flags)
             {
@@ -123,5 +172,6 @@ public class FeatureFlagService : IFeatureFlagService
     public void InvalidateCache(string name)
     {
         _cache?.Remove($"{CachePrefix}{name}");
+        _cache?.Remove(NamesCacheKey);
     }
 }

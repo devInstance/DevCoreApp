@@ -1,3 +1,4 @@
+using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
@@ -11,6 +12,7 @@ using DevInstance.LogScope;
 using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.WebServiceToolkit.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.IO;
 using System.Linq;
@@ -23,9 +25,12 @@ public class FileService : BaseService, IFileService
 {
     private readonly IScopeLog log;
     private readonly IFileStorageProvider StorageProvider;
+    private readonly IMemoryCache Cache;
     private readonly ISettingsService SettingsService;
     private readonly IOperationContext OperationContext;
 
+    private const int MaxThumbnailSize = 512;
+    private static readonly TimeSpan ThumbnailCacheLifetime = TimeSpan.FromHours(4);
     private const string SettingsCategory = "Storage";
     private const string MaxFileSizeBytesKey = "MaxFileSizeBytes";
     private const string AllowedContentTypesKey = "AllowedContentTypes";
@@ -40,11 +45,13 @@ public class FileService : BaseService, IFileService
                        IAuthorizationContext authorizationContext,
                        IFileStorageProvider storageProvider,
                        ISettingsService settingsService,
-                       IOperationContext operationContext)
+                       IOperationContext operationContext,
+                       IMemoryCache cache)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
         StorageProvider = storageProvider;
+        Cache = cache;
         SettingsService = settingsService;
         OperationContext = operationContext;
     }
@@ -193,5 +200,63 @@ public class FileService : BaseService, IFileService
         var url = await StorageProvider.GetUrlAsync(fileRecord.StoragePath, expiry);
 
         return ServiceActionResult<string>.OK(url);
+    }
+
+    public async Task<ServiceActionResult<PagedList<FileRecordItem>>> GetByEntityAsync(string entityType, string entityId)
+    {
+        using var l = log.TraceScope();
+
+        if (string.IsNullOrWhiteSpace(entityType) || string.IsNullOrWhiteSpace(entityId))
+            throw new BadRequestException("Entity type and entity id are required.");
+
+        await using var repo = RepositoryFactory.Create();
+        var records = await repo.GetFileRecordQuery(AuthorizationContext.CurrentProfile)
+            .ByEntityReference(entityType, entityId)
+            .Select()
+            .Where(f => f.IsActive)
+            .OrderByDescending(f => f.CreateDate)
+            .ToListAsync();
+
+        var items = records.Select(f => f.ToView()).ToArray();
+        return ServiceActionResult<PagedList<FileRecordItem>>.OK(PagedList.Create(items, items.Length, null, null, null, null));
+    }
+
+    public async Task<ServiceActionResult<byte[]?>> GetThumbnailAsync(string filePublicId, int size = 160)
+    {
+        using var l = log.TraceScope();
+
+        if (size is < 1 or > MaxThumbnailSize)
+            throw new BadRequestException($"Thumbnail size must be between 1 and {MaxThumbnailSize}.");
+
+        // Looked up on every call, cached or not: this is what checks that the caller may see the file.
+        await using var repo = RepositoryFactory.Create();
+        var fileRecord = await repo.GetFileRecordQuery(AuthorizationContext.CurrentProfile)
+            .ByPublicId(filePublicId)
+            .Select()
+            .Where(f => f.IsActive)
+            .FirstOrDefaultAsync()
+            ?? throw new RecordNotFoundException("File not found.");
+
+        if (!FileRecordItem.IsRasterImage(fileRecord.ContentType))
+            return ServiceActionResult<byte[]?>.OK(null);
+
+        var cacheKey = $"thumb:{filePublicId}:{size}";
+        if (Cache.TryGetValue<byte[]?>(cacheKey, out var cached))
+            return ServiceActionResult<byte[]?>.OK(cached);
+
+        byte[]? thumbnail = null;
+        try
+        {
+            await using var source = await StorageProvider.DownloadAsync(fileRecord.StoragePath);
+            thumbnail = ImageResizer.ResizeToPng(source, size, size);
+        }
+        catch (Exception ex)
+        {
+            // A missing or broken image must not break a list of attachments: the caller shows an icon.
+            l.E($"No thumbnail for {fileRecord.PublicId}: {ex.Message}");
+        }
+
+        Cache.Set(cacheKey, thumbnail, ThumbnailCacheLifetime);
+        return ServiceActionResult<byte[]?>.OK(thumbnail);
     }
 }

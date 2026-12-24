@@ -15,7 +15,7 @@ using System.Linq;
 
 namespace DevInstance.DevCoreApp.Server.Database.Core;
 
-public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>, IDataProtectionKeyContext
+public abstract partial class ApplicationDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>, IDataProtectionKeyContext
 {
     private readonly IOperationContext _operationContext;
 
@@ -42,6 +42,11 @@ public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, 
     public DbSet<ImportSession> ImportSessions { get; set; }
     public DbSet<FeatureFlag> FeatureFlags { get; set; }
     public DbSet<ApiKey> ApiKeys { get; set; }
+    public DbSet<PersonalAccessToken> PersonalAccessTokens { get; set; }
+    public DbSet<OAuthClient> OAuthClients { get; set; }
+    public DbSet<OAuthAuthorizationRequest> OAuthAuthorizationRequests { get; set; }
+    public DbSet<OAuthGrant> OAuthGrants { get; set; }
+    public DbSet<OAuthToken> OAuthTokens { get; set; }
     public DbSet<WebhookSubscription> WebhookSubscriptions { get; set; }
     public DbSet<WebhookDelivery> WebhookDeliveries { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
@@ -396,6 +401,114 @@ public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, 
             entity.HasIndex(ak => ak.Prefix);
         });
 
+        builder.Entity<PersonalAccessToken>(entity =>
+        {
+            entity.Property(t => t.Name).HasMaxLength(100).IsRequired();
+            entity.Property(t => t.Prefix).HasMaxLength(16).IsRequired();
+            entity.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+
+            // Authentication looks a token up by its hash on every MCP request.
+            entity.HasIndex(t => t.TokenHash).IsUnique();
+            entity.HasIndex(t => t.UserProfileId);
+
+            entity.HasOne(t => t.UserProfile)
+                .WithMany()
+                .HasForeignKey(t => t.UserProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.Organization)
+                .WithMany()
+                .HasForeignKey(t => t.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.RevokedBy)
+                .WithMany()
+                .HasForeignKey(t => t.RevokedById)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // OAuth for MCP clients (docs/Mcp.md). None of these tables gets a database audit
+        // trigger: it would copy token and code hashes into AuditLogs.
+        builder.Entity<OAuthClient>(entity =>
+        {
+            entity.Property(c => c.ClientId).HasMaxLength(64).IsRequired();
+            entity.Property(c => c.ClientName).HasMaxLength(100).IsRequired();
+            entity.Property(c => c.ClientUri).HasMaxLength(500);
+            entity.Property(c => c.TokenEndpointAuthMethod).HasMaxLength(32).IsRequired();
+            entity.Property(c => c.ClientSecretHash).HasMaxLength(64);
+            entity.HasIndex(c => c.ClientId).IsUnique();
+        });
+
+        builder.Entity<OAuthAuthorizationRequest>(entity =>
+        {
+            entity.Property(r => r.RedirectUri).HasMaxLength(2000).IsRequired();
+            entity.Property(r => r.State).HasMaxLength(2000);
+            entity.Property(r => r.CodeChallenge).HasMaxLength(128).IsRequired();
+            entity.Property(r => r.Scope).HasMaxLength(200).IsRequired();
+            entity.Property(r => r.Resource).HasMaxLength(2000);
+            entity.Property(r => r.CodeHash).HasMaxLength(64);
+
+            // The token endpoint finds the request by the code it was given.
+            entity.HasIndex(r => r.CodeHash).IsUnique();
+            entity.HasIndex(r => r.ExpiresAt);
+
+            entity.HasOne(r => r.OAuthClient)
+                .WithMany()
+                .HasForeignKey(r => r.OAuthClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(r => r.UserProfile)
+                .WithMany()
+                .HasForeignKey(r => r.UserProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<OAuthGrant>(entity =>
+        {
+            entity.Property(g => g.Scope).HasMaxLength(200).IsRequired();
+            entity.HasIndex(g => g.UserProfileId);
+
+            entity.HasOne(g => g.OAuthClient)
+                .WithMany()
+                .HasForeignKey(g => g.OAuthClientId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(g => g.UserProfile)
+                .WithMany()
+                .HasForeignKey(g => g.UserProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(g => g.Organization)
+                .WithMany()
+                .HasForeignKey(g => g.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(g => g.RevokedBy)
+                .WithMany()
+                .HasForeignKey(g => g.RevokedById)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<OAuthToken>(entity =>
+        {
+            entity.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+
+            // Every MCP request with an OAuth token looks it up by hash.
+            entity.HasIndex(t => t.TokenHash).IsUnique();
+            entity.HasIndex(t => t.OAuthGrantId);
+            entity.HasIndex(t => t.ExpiresAt);
+
+            entity.HasOne(t => t.OAuthGrant)
+                .WithMany()
+                .HasForeignKey(t => t.OAuthGrantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(t => t.OrganizationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         builder.Entity<WebhookSubscription>(entity =>
         {
             entity.HasOne(ws => ws.CreatedBy)
@@ -427,6 +540,11 @@ public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, 
             entity.HasIndex(wd => wd.EventType);
             entity.HasIndex(wd => wd.NextRetryAt);
         });
+
+        // Product entities: every IEntityTypeConfiguration<T> under App/ in this assembly. Before the organization
+        // filter, which covers only entities the model already has.
+        builder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly,
+            type => type.Namespace?.Contains(".App.") == true);
 
         ApplyOrganizationQueryFilters(builder);
     }

@@ -32,6 +32,32 @@ public class OrganizationItem : IModelItem
 
     public int SortOrder { get; set; }
 
+    [Display(Name = "Location")]
+    public string? Location { get; set; }
+
+    [Display(Name = "Contact Person")]
+    public string? ContactPerson { get; set; }
+
+    [Phone]
+    [Display(Name = "Contact Phone")]
+    public string? ContactPhone
+    {
+        get => contactPhone;
+        // An emptied form field arrives as "", which the validation attribute rejects.
+        set => contactPhone = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+    private string? contactPhone;
+
+    [EmailAddress]
+    [Display(Name = "Contact Email")]
+    public string? ContactEmail
+    {
+        get => contactEmail;
+        // An emptied form field arrives as "", which the validation attribute rejects.
+        set => contactEmail = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+    private string? contactEmail;
+
     public DateTime CreateDate { get; set; }
 
     public DateTime UpdateDate { get; set; }

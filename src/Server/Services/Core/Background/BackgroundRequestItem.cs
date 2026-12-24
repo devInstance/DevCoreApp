@@ -5,7 +5,10 @@ public enum BackgroundRequestType
 {
     SendEmail,
     ImportData,
-    DeliverWebhook
+    DeliverWebhook,
+
+    /// <summary>A product's own task: <see cref="BackgroundRequestItem.TaskType"/> says which.</summary>
+    Custom
 }
 
 public class BackgroundRequestItem
@@ -13,6 +16,18 @@ public class BackgroundRequestItem
     public BackgroundRequestType RequestType { get; set; }
 
     public object Content { get; set; }
+
+    /// <summary>
+    /// For <see cref="BackgroundRequestType.Custom"/>: the <c>IBackgroundTaskHandler.TaskType</c> that runs it.
+    /// Prefix it with the feature, e.g. "Invoices.SendReminders".
+    /// </summary>
+    public string? TaskType { get; set; }
+
+    /// <summary>Attempts before the task counts as failed. Default: by type, 3 for custom tasks.</summary>
+    public int? MaxRetries { get; set; }
+
+    /// <summary>For custom tasks: the record the task works on, as "Entity:publicId".</summary>
+    public string? ResultReference { get; set; }
 
     /// <summary>
     /// Organization the submitting user was acting in, carried onto the persisted

@@ -16,6 +16,12 @@ public class CurrentUserItem
     /// <summary>Effective permission keys (<c>Module.Entity.Action</c>) after role grants and user overrides.</summary>
     public string[] Permissions { get; set; } = Array.Empty<string>();
 
+    /// <summary>
+    /// Names of the feature flags that are on for this user and organization. For hiding UI only —
+    /// each endpoint behind a flag enforces it on the server. See <c>FeatureClaims</c>.
+    /// </summary>
+    public string[] Features { get; set; } = Array.Empty<string>();
+
     /// <summary>"Light", "Dark" or "System".</summary>
     public string Theme { get; set; }
 

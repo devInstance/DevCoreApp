@@ -5,12 +5,6 @@ using System.Threading.Tasks;
 namespace DevInstance.DevCoreApp.Server.Database.Core.Data.Queries;
 
 /// <summary>
-/// A single role-grants-permission pairing, carrying the granting role's name.
-/// Used to explain WHY a permission is effective (e.g. the admin "effective permissions" screen).
-/// </summary>
-public record RolePermissionGrant(Guid PermissionId, string? RoleName);
-
-/// <summary>
 /// Cohesive query for the role/permission mapping tables that have no single owning entity:
 /// RolePermission (composite key, no Id) plus the ASP.NET Identity Roles/UserRoles reads that
 /// permission resolution depends on. This is intentionally NOT an IModelQuery — these are

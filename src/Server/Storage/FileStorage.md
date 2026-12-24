@@ -143,6 +143,8 @@ public interface IFileStorageProvider
 - **Organization scoping** — sets `OrganizationId` on every `FileRecord` from `IOperationContext`
 - **Entity linking** — optional `entityType`/`entityId` parameters associate files with domain records
 - **Soft delete** — controlled by the `Storage:SoftDelete` setting
+- **Thumbnails** — cached in memory for four hours. Whether the caller may see the file is checked on every request. Images with
+  more than 50 million pixels are not decoded
 
 ## API Endpoints
 
@@ -157,6 +159,16 @@ GET    /api/files/{publicId}/download   Download a file
 
 DELETE /api/files/{publicId}            Delete a file (soft or hard per settings)
                                         Returns: bool
+
+GET    /api/files/{publicId}/content    The file for an <img>. PNG, JPEG, GIF, WebP and BMP are shown inline;
+                                        everything else is sent as a download, because an uploaded HTML or SVG
+                                        file would run its scripts on the application's own address
+
+GET    /api/files/{publicId}/thumbnail  PNG thumbnail; 404 when the file is not an image that can be read
+                                        Query: size (1 to 512, default 160)
+
+GET    /api/files/entity/{type}/{id}    Files attached to one record
+                                        Returns: PagedList<FileRecordItem>
 
 GET    /api/files/{publicId}/url        Get a shareable URL
                                         Query: expiryMinutes?

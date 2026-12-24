@@ -81,9 +81,15 @@ public class ImportExportService : BaseService, IImportExportService
 
         l.I($"Parsed headers from {fileName}: {headers.Count} columns, {rows.Count} rows.");
 
+        var samples = headers
+            .Select((_, i) => rows.Select(r => i < r.Length ? r[i] : null)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? string.Empty)
+            .ToList();
+
         return ServiceActionResult<ImportParseResult>.OK(new ImportParseResult
         {
             Headers = headers,
+            SampleValues = samples,
             RowCount = rows.Count,
             Format = format
         });
@@ -188,6 +194,10 @@ public class ImportExportService : BaseService, IImportExportService
                 if (mapping.SourceColumnIndex >= 0 && mapping.SourceColumnIndex < rows[i].Length)
                 {
                     mappedValues[mapping.TargetField!] = rows[i][mapping.SourceColumnIndex];
+                }
+                else if (mapping.FixedValue != null)
+                {
+                    mappedValues[mapping.TargetField!] = mapping.FixedValue;
                 }
             }
 
@@ -361,6 +371,10 @@ public class ImportExportService : BaseService, IImportExportService
                 if (mapping.SourceColumnIndex >= 0 && mapping.SourceColumnIndex < rows[i].Length)
                 {
                     mappedValues[mapping.TargetField!] = rows[i][mapping.SourceColumnIndex];
+                }
+                else if (mapping.FixedValue != null)
+                {
+                    mappedValues[mapping.TargetField!] = mapping.FixedValue;
                 }
             }
 

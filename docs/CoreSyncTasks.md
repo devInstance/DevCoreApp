@@ -52,25 +52,30 @@ ThreadIQ can apply today.
 
 ## Phase 3: Bring features into DevCoreApp
 
-- [ ] **D11. Add product extension points** (L). Provide hooks at the places listed in the report. Doing this early makes every
+- [x] **D11. Add product extension points** (L). Provide hooks at the places listed in the report. Doing this early makes every
   later sync smaller.
   _Done when:_ a sample `App/` feature plugs in without editing a shared file.
-- [ ] **D12. Multi-word search** (M). Apply `2026-11-25-search-tokenize`.
-- [ ] **D13. Personal access tokens and MCP host** (L, migration; after P2, D11).
-- [ ] **D14. OAuth for MCP clients** (L, migration; after D13).
-- [ ] **D15. Feature flags on the client** (M; after P2).
-- [ ] **D16. Thumbnails, inline content, files by entity** (M; after D3, P2).
-- [ ] **D17. Import improvements** (S; after P2).
-- [ ] **D18. Organization contact fields and pages** (M, migration; after P2). Replace
+- [x] **D12. Multi-word search** (M). Apply `2026-11-25-search-tokenize`.
+- [x] **D13. Personal access tokens and MCP host** (L, migration; after P2, D11).
+- [x] **D14. OAuth for MCP clients** (L, migration; after D13).
+- [x] **D15. Feature flags on the client** (M; after P2).
+- [x] **D16. Thumbnails, inline content, files by entity** (M; after D3, P2).
+- [x] **D17. Import improvements** (S; after P2).
+- [x] **D18. Organization contact fields and pages** (M, migration; after P2). Replace
   `OrganizationTreePage` with ThreadIQ's list and detail pages (decision 2).
-- [ ] **D19. Mailbox and calendar integrations** (L). Apply four documents in order: inbound integrations, send, HTML body,
+- [x] **D19. Mailbox and calendar integrations** (L). Apply four documents in order: inbound integrations, send, HTML body,
   resumable sync.
-- [ ] **D20. BlazorToolkit 10.8** (S). **Blocked** until the packages are on nuget.org. Upgrade packages and code in one commit,
+- [ ] **D20. BlazorToolkit 10.8** (S). **Blocked** until all packages are on nuget.org. On
+  2026-12-24 BlazorToolkit 10.8.0 is there, but WebServiceToolkit 10.3.4 and WebServiceToolkit.Common 10.4.1 are not. Upgrade packages and code in one commit,
   or values are URL-encoded twice.
-- [ ] **D21. One type per file, service-call pattern** (M). Do it between features; it touches many files.
-- [ ] **D22. Split `CLAUDE.md` into area guides** (S).
-- [ ] **D23. Database-backed integration tests** (M). Start from Tentrie's `tests/Server/Integration`. D1 shows why
+- [x] **D21. One type per file, service-call pattern** (M). Do it between features; it touches many files.
+- [x] **D22. Split `CLAUDE.md` into area guides** (S).
+- [x] **D23. Database-backed integration tests** (M). Start from Tentrie's `tests/Server/Integration`. D1 shows why
   in-memory tests are not enough.
+- [ ] **D24. Keep password hashes out of the audit log** (S, migration). **Security. Needs a decision.** The PostgreSQL trigger on
+  `AspNetUsers` copies whole rows into `AuditLogs`, with `PasswordHash` and `SecurityStamp`; it ignores `[AuditExclude]`. The fix
+  is raw SQL in a migration, which `CLAUDE.md` leaves to the owner. Decide also whether to clean existing rows.
+  _Done when:_ no new `AuditLogs` row contains `PasswordHash` or `SecurityStamp`.
 
 After each task, write the `out/` document for the forks.
 

@@ -7,6 +7,7 @@ namespace DevInstance.DevCoreApp.Server.Database.Core.Models;
 public class ApiKey : DatabaseEntityObject
 {
     public string Name { get; set; } = string.Empty;
+    [AuditExclude]
     public string KeyHash { get; set; } = string.Empty;
     public string Prefix { get; set; } = string.Empty;
     public List<string>? Scopes { get; set; }

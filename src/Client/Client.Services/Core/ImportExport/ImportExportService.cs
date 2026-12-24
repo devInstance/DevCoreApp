@@ -70,6 +70,11 @@ public class ImportExportService : ApiServiceBase, IImportExportService
                 {
                     content.Add(new StringContent(mapping.TargetField), $"Mappings[{i}].TargetField");
                 }
+                // A fixed value (SourceColumnIndex -1) is the same for every row, e.g. a category picked on the page.
+                if (mapping.FixedValue != null)
+                {
+                    content.Add(new StringContent(mapping.FixedValue), $"Mappings[{i}].FixedValue");
+                }
             }
             return await ReadAsync<ImportValidationResult>(await Http.PostAsync($"{Root}/import/validate", content));
         });

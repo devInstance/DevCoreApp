@@ -1,4 +1,5 @@
 using DevInstance.DevCoreApp.Server.Services.Core.Files;
+using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.DevCoreApp.Shared.Model.Core.Files;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +42,45 @@ public class FileController : ApiControllerBase
         var download = Unwrap(await _fileService.DownloadAsync(filePublicId));
         return File(download.Stream, download.ContentType, download.FileName);
     }
+
+    /// <summary>
+    /// For an <c>&lt;img&gt;</c> source: images are shown inline. Anything else comes as a download, because an
+    /// uploaded HTML or SVG file would run its scripts on this application's own origin.
+    /// </summary>
+    [HttpGet("{filePublicId}/content")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetContentAsync(string filePublicId)
+    {
+        var download = Unwrap(await _fileService.DownloadAsync(filePublicId));
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return FileRecordItem.IsRasterImage(download.ContentType)
+            ? File(download.Stream, download.ContentType)
+            : File(download.Stream, download.ContentType, download.FileName);
+    }
+
+    /// <summary>A PNG thumbnail, or 404 when the file is not an image that can be resized.</summary>
+    [HttpGet("{filePublicId}/thumbnail")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetThumbnailAsync(string filePublicId, [FromQuery] int size = 160)
+    {
+        var thumbnail = Unwrap(await _fileService.GetThumbnailAsync(filePublicId, size));
+        if (thumbnail == null)
+            return NotFound();
+
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(thumbnail, "image/png");
+    }
+
+    [HttpGet("entity/{entityType}/{entityId}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public Task<ActionResult<PagedList<FileRecordItem>>> GetByEntityAsync(string entityType, string entityId)
+        => HandleServiceAsync(() => _fileService.GetByEntityAsync(entityType, entityId));
 
     [HttpDelete("{filePublicId}")]
     [ProducesResponseType(StatusCodes.Status200OK)]

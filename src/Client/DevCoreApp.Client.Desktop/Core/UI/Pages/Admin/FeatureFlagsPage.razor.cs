@@ -205,24 +205,12 @@ public partial class FeatureFlagsPage
             ? AllowedUsersText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
             : null;
 
-        if (isEditMode && editingId != null)
-        {
-            await Host.ServiceSubmitAsync(
-                async () => await FlagService.UpdateFlagAsync(editingId, EditItem)
-            );
-        }
-        else
-        {
-            await Host.ServiceSubmitAsync(
-                async () => await FlagService.CreateFlagAsync(EditItem)
-            );
-        }
-
-        if (!Host.IsError)
-        {
-            CloseModal();
-            await LoadFlags(0, SortField, IsAsc, null);
-        }
+        await Host.ServiceSubmitAsync(
+            async () => isEditMode && editingId != null
+                ? await FlagService.UpdateFlagAsync(editingId, EditItem)
+                : await FlagService.CreateFlagAsync(EditItem),
+            success: _ => CloseModal(),
+            sucessAsync: _ => LoadFlags(0, SortField, IsAsc, null));
     }
 
     // ---------- Delete Modal ----------
@@ -241,15 +229,11 @@ public partial class FeatureFlagsPage
     {
         if (DeletingFlag == null) return;
 
-        await Host.ServiceSubmitAsync(
-            async () => await FlagService.DeleteFlagAsync(DeletingFlag.Id)
-        );
-
+        var id = DeletingFlag.Id;
         DeletingFlag = null;
 
-        if (!Host.IsError)
-        {
-            await LoadFlags(FlagList?.Page ?? 0, FlagList?.SortField(), FlagList?.IsAscending(), FlagList?.Search);
-        }
+        await Host.ServiceSubmitAsync(
+            async () => await FlagService.DeleteFlagAsync(id),
+            sucessAsync: _ => LoadFlags(FlagList?.Page ?? 0, FlagList?.SortField(), FlagList?.IsAscending(), FlagList?.Search));
     }
 }

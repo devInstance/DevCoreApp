@@ -1,3 +1,4 @@
+using DevInstance.DevCoreApp.Shared.Utils.Core;
 using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.BlazorToolkit.Tools;
@@ -41,11 +42,11 @@ public class RoleManagementService : IRoleManagementService
 
         var query = _roleManager.Roles;
 
-        if (!string.IsNullOrEmpty(search))
+        foreach (var term in SearchTokens.Split(search))
         {
             query = query.Where(r =>
-                r.Name!.Contains(search) ||
-                (r.Description != null && r.Description.Contains(search)));
+                r.Name!.ToLower().Contains(term) ||
+                (r.Description != null && r.Description.ToLower().Contains(term)));
         }
 
         var sortField = sortBy?.FirstOrDefault()?.TrimStart('-');

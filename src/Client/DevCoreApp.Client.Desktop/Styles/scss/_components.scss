@@ -110,3 +110,59 @@ mark.search-mark {
     padding: 0;
     border-radius: 3px;
 }
+
+// --------------------------------------------
+// Detail pages: label/value rows, icon tiles, section labels
+// --------------------------------------------
+
+.app-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--bs-border-color-translucent);
+    font-size: 12.5px;
+
+    .app-kv-label { color: var(--bs-secondary-color); }
+    .app-kv-value { font-weight: 600; color: var(--bs-body-color); text-align: right; word-break: break-word; }
+    a.app-kv-value { color: var(--primary-color); }
+    .app-kv-value.app-kv-muted { font-weight: 500; color: var(--bs-secondary-color); }
+}
+
+.app-icon-tile {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    text-decoration: none;
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    color: var(--primary-color);
+
+    &:hover { color: var(--primary-color); }
+}
+
+.app-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--bs-tertiary-color);
+}
+
+.app-logo-lg {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    color: var(--primary-color);
+}

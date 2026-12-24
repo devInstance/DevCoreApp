@@ -1,0 +1,8 @@
+@foreach (var component in Components)
+{
+    <DynamicComponent Type="component" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Type> Components { get; set; } = [];
+}

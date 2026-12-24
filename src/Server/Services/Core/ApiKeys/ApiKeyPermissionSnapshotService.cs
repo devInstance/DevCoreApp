@@ -8,11 +8,6 @@ using System.Threading.Tasks;
 
 namespace DevInstance.DevCoreApp.Server.Services.Core.ApiKeys;
 
-public interface IApiKeyPermissionSnapshotService
-{
-    Task<List<string>> GetEffectivePermissionsAsync(Guid userProfileId, CancellationToken cancellationToken = default);
-}
-
 public class ApiKeyPermissionSnapshotService : IApiKeyPermissionSnapshotService
 {
     private readonly IQueryRepositoryFactory _repositoryFactory;

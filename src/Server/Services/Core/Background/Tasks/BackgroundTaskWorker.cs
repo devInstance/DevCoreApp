@@ -228,7 +228,15 @@ public class BackgroundTaskWorker : IBackgroundTaskWorker
 
         try
         {
-            await handler.HandleAsync(task.Payload, scope.ServiceProvider, cancellationToken);
+            // Its own scope, for two reasons: it acts in the task's organization, while this method must see every
+            // task; and a save that fails leaves its context unusable, which must not stop the retry below.
+            await using var handlerScope = _scopeFactory.CreateAsyncScope();
+            var handlerContext = handlerScope.ServiceProvider.GetRequiredService<BackgroundOperationContext>();
+            handlerContext.Reset();
+            handlerContext.PrimaryOrganizationId = task.OrganizationId;
+            handlerContext.SetVisibleOrganizationIds([task.OrganizationId]);
+
+            await handler.HandleAsync(task.Payload, handlerScope.ServiceProvider, cancellationToken);
 
             // Mark task completed
             task.Status = BackgroundTaskStatus.Completed;

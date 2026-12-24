@@ -88,7 +88,7 @@ Query parameters bind to `[QueryModel]` classes deriving from `ListQuery`:
 | `top` | page size, default 20 |
 | `page` | zero-based page |
 | `sortBy` | comma-separated fields in priority order: `Name` ascending, `-Name` descending. **No `+` prefix**, because it decodes to a space |
-| `search` | free-text filter |
+| `search` | free-text filter, case-insensitive. Split into words (`SearchTokens.Split`); a row matches when **every** word occurs in **some** searched field |
 | `startDate`, `endDate` | `DateRangeListQuery` only; UTC |
 
 Feature queries (`AuditLogQuery`, `JobQuery`, `EmailLogQuery`, `OrganizationQuery`,
@@ -138,7 +138,7 @@ only the server enforces them.
 
 ## Binary endpoints
 
-File downloads, exports and profile pictures return a file stream, not JSON. Clients call them with
+File downloads, thumbnails, exports and profile pictures return a file stream, not JSON. Clients call them with
 the named `HttpClient` (`ApiClient.HttpClientName`), which still carries the bearer token. `<img
 src="api/...">` cannot send a token, so pictures are fetched by the client service and bound as
 `data:` URLs.

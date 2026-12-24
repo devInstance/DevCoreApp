@@ -1,0 +1,15 @@
+@page "/admin/access-tokens"
+@attribute [Authorize(Policy = "Admin.AccessTokens.Manage")]
+
+<PageTitle>Access Tokens</PageTitle>
+
+<div class="page-header">
+    <h1>Access Tokens</h1>
+    <p class="text-muted">Personal access tokens issued by users in your organizations. Revoke any that should no longer work.</p>
+</div>
+
+<AccessTokenList AdminView="true" />
+
+<h2 class="h5 mt-5">Connected apps</h2>
+<p class="text-muted">AI clients users in your organizations connected by signing in. Disconnecting one stops it immediately.</p>
+<ConnectedAppList AdminView="true" />

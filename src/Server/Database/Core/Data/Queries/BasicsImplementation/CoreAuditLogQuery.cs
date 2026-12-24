@@ -101,14 +101,17 @@ public class CoreAuditLogQuery : CoreBaseQuery<AuditLog, CoreAuditLogQuery>, IAu
 
     public IAuditLogQuery Search(string search)
     {
-        // Case-insensitive: both sides lower-cased, which every provider (and InMemory) translates.
-        var term = search.ToLowerInvariant();
-        currentQuery = from al in currentQuery
-                       where al.TableName.ToLower().Contains(term) ||
-                             al.RecordId.ToLower().Contains(term) ||
-                             (al.IpAddress != null && al.IpAddress.ToLower().Contains(term)) ||
-                             (al.CorrelationId != null && al.CorrelationId.ToLower().Contains(term))
-                       select al;
+        // Every word must match some column. Both sides are lower-cased, which every provider translates.
+        foreach (var term in SearchTokens.Split(search))
+        {
+            currentQuery = from al in currentQuery
+                           where al.TableName.ToLower().Contains(term) ||
+                                 al.RecordId.ToLower().Contains(term) ||
+                                 (al.IpAddress != null && al.IpAddress.ToLower().Contains(term)) ||
+                                 (al.CorrelationId != null && al.CorrelationId.ToLower().Contains(term))
+                           select al;
+        }
+
         return this;
     }
 

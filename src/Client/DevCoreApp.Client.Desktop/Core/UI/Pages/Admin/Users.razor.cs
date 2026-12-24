@@ -239,22 +239,17 @@ public partial class Users
     {
         if (string.IsNullOrEmpty(UserToDelete)) return;
 
+        var id = UserToDelete;
+        CancelDelete();
+
         await Host.ServiceSubmitAsync(
-            async () => await UserService.DeleteUserAsync(UserToDelete)
-        );
-
-        // Close preview if we deleted the selected user
-        if (SelectedUser?.Id == UserToDelete)
-        {
-            SelectedUser = null;
-        }
-
-        UserToDelete = null;
-        UserToDeleteName = null;
-
-        if (!Host.IsError)
-        {
-            await LoadUsers(UserList?.Page ?? 0, UserList?.SortField(), UserList?.IsAscending(), UserList?.Search);
-        }
+            async () => await UserService.DeleteUserAsync(id),
+            success: _ =>
+            {
+                // The preview would show a user that is gone.
+                if (SelectedUser?.Id == id)
+                    SelectedUser = null;
+            },
+            sucessAsync: _ => LoadUsers(UserList?.Page ?? 0, UserList?.SortField(), UserList?.IsAscending(), UserList?.Search));
     }
 }

@@ -64,17 +64,17 @@ dotnet test tests/Server/Api/Api.Tests.csproj --filter "FullyQualifiedName~MyTes
   (`<Build … Project="false" />`), so a whole-solution build never compiles it. Build or run with
   `-c ServiceMocks` to type-check mock code. The same holds for the client mocks
   (`mocks/Client/Client.Services.Mocks`, referenced by Desktop in `ServiceMocks`).
-- Four test projects, all xUnit v3: `tests/Server/Database/Core/Core.Tests.csproj` (org query
+- The test projects, all xUnit v3: `tests/Server/Database/Core/Core.Tests.csproj` (org query
   filter, organization stamping, unit-of-work concurrency, decorators),
   `tests/Server/Api/Api.Tests.csproj` (service tests and the `/api` wire-contract
   tests; its assembly is named `DevInstance.DevCoreApp.Server.Tests`),
   `tests/Server/Integration` (services on a real PostgreSQL database built from the migrations: one
   throwaway database per test class, all skipped without a server; `DEVCOREAPP_TEST_PG` overrides the
-  login), and
+  login), `tests/Server/Integrations/*` (mailbox and calendar adapters), and
   `tests/Client/Client.Services.Tests` (query encoding, local time, JWT handler/refresh, client
   permission policies). Shared fakes (`IScopeManagerMock`, `TimerProviderMock`)
   live in `tests/Shared/TestUtils`. (`tests/Server/WebService`, `tests/Shared/NoCrast.TestUtils`
-  and `src/Client/DevCoreApp.Client` are leftover `bin/obj`-only folders, not projects.) The suite is small (under 200 test methods) — a smoke net, not a safety
+  and `src/Client/DevCoreApp.Client` are leftover `bin/obj`-only folders, not projects.) The suite is a smoke net, not a safety
   net. Green tests are not evidence a behavior change works; build and exercise the app too.
 - **Database provider is selected at runtime** via `Database:Provider` in `appsettings.json` (`Postgres` — default — or `SqlServer`), with connection strings under `ConnectionStrings:PostgresConnection` / `:SqlServerConnection`. The `Database/` solution folder splits into `Core` (provider-agnostic) plus `Postgres` and `SqlServer` projects. **Each provider owns its own `Migrations/` folder** — a schema change needs a migration in both. **SQL Server migrations are paused**, so for now that means Postgres only: see [SQL Server status](src/Server/Database/ReadMe.md#sql-server-status).
 - On startup the app calls `MigrateAndSeedAsync()`: it applies pending migrations and runs every
@@ -125,6 +125,7 @@ variables or user secrets, never by editing the file for a real deployment.
 | `EmailConfiguration` | `Program.AddEmailProvider` — `Provider` picks `MailKit` (SMTP, default) or `Ses` (Amazon SES API, AWS-role credentials; [`docs/AmazonSes.md`](docs/AmazonSes.md)) |
 | `StorageConfiguration` | `Program.AddFileStorage` — `Provider` picks `Local` (disk, `BasePath`, never under `wwwroot`) or `S3` (`BucketName`, `Region`, AWS-role credentials) |
 | `DataProtection:ApplicationName` | `Program` — only for an install that already has protected data under another name; the key ring is in the `DataProtectionKeys` table |
+| `Mcp` | `AddCoreMcpServer` — MCP endpoint for AI clients and its OAuth sign-in, both off by default ([`docs/Mcp.md`](docs/Mcp.md)) |
 | `Serilog` / `Logging` | log level overrides (the sinks themselves are code — see Hosting) |
 
 Anything tunable at *runtime* (storage limits, feature flags) lives in the `Settings` /
@@ -165,6 +166,7 @@ DevCoreApp/
 │   │   │   ├── Postgres/            # PostgresApplicationDbContext + its own Migrations/
 │   │   │   └── SqlServer/           # SqlServerApplicationDbContext + its own Migrations/
 │   │   ├── Email/                   # Processor (abstraction) + MailKit / Ses / SendGrid / Smtp providers
+│   │   ├── Integrations/            # Mailbox + calendar libraries (Abstractions + Graph); not wired into the host
 │   │   └── Storage/                 # Processor (abstraction) + Local / S3 providers
 │   │                                #   each: Core/ + ConfigurationExtensions.cs at the root
 │   └── Shared/
@@ -185,6 +187,7 @@ Shared.Model / Shared.Utils    ← Referenced by everything. No project dependen
 Database.Core                  ← References: Shared
 Database.Postgres/.SqlServer   ← References: Database.Core
 Email.* / Storage.*            ← References: Shared    (Processor = abstraction, rest = providers)
+Integrations.*                 ← No project references except Graph → its Abstractions; a product references them from Server.Services
 Server.Services                 ← References: Database.Core + both providers, Email, Storage, Shared
 Server.Api               ← References: Server.Services (+ Services.Mocks in ServiceMocks config),
                                  Client.Desktop + Client.Mobile (build-time only: hosts their static assets)
@@ -202,7 +205,7 @@ Client.Desktop / Client.Mobile ← References: Client.Services, Shared
 
 ## Hosting & Request Entry Points
 
-Everything is one host: `src/Server/Api/Program.cs` (~340 lines, worth reading before
+Everything is one host: `src/Server/Api/Program.cs` (worth reading before
 touching startup). It serves four kinds of traffic, each with a different auth path:
 
 | Entry point | Wiring | Auth |
@@ -335,14 +338,28 @@ Flow: a fork's `out` → DevCoreApp's `in` (upstream); apply to canonical `Core`
 
 ## Feature Documentation
 
+**This file holds only the rules that apply everywhere.** Anything that matters in one area goes into a `CLAUDE.md` in that
+folder, which is loaded only when files there are read. A product describes its domain in
+`src/Server/Services/App/CLAUDE.md`. State a rule once, and don't write down counts or dates that go stale.
+
+| Guide | Read when |
+|---|---|
+| [`src/Server/Api/CLAUDE.md`](src/Server/Api/CLAUDE.md) | writing a service, controller, MCP tool or server mock |
+| [`src/Server/Database/Core/CLAUDE.md`](src/Server/Database/Core/CLAUDE.md) | adding an entity, query or search |
+| [`src/Client/DevCoreApp.Client.Desktop/CLAUDE.md`](src/Client/DevCoreApp.Client.Desktop/CLAUDE.md) | writing a page or client service |
+| [`src/Client/DevCoreApp.Client.Mobile/CLAUDE.md`](src/Client/DevCoreApp.Client.Mobile/CLAUDE.md) | working on the mobile client |
+| [`tests/CLAUDE.md`](tests/CLAUDE.md) | writing a test |
+
 Deep-dive docs for individual features and subsystems live in [`docs/`](docs/):
 
+- **[Extension points](docs/ExtensionPoints.md)** — how a product adds code without editing shared files
 - [API wire contract](docs/Api.md) · [API Keys](docs/ApiKeys.md) · [Background Tasks](docs/BackgroundTasks.md) · [Email System](docs/EmailSystem.md) · [Amazon SES](docs/AmazonSes.md) · [Feature Flags](docs/FeatureFlags.md)
 - [Health Checks](docs/HealthChecks.md) · [Operation Context](docs/OperationContext.md) · [Settings](docs/Settings.md) · [Webhooks](docs/Webhooks.md)
+- [MCP server and access tokens](docs/Mcp.md) · [Mailbox and calendar integrations](docs/MailCalendarIntegrations.md)
 - [Deployment models and support](docs/Deployment.md) · [Core sync report](docs/CoreSyncReport.md) and [tasks](docs/CoreSyncTasks.md) — fork comparison of 2026-12-24
 - [Specification](docs/Specification.md) — overall product spec
 
-Subsystem guides also live next to the code: [`src/Server/Database/UnitOfWork.md`](src/Server/Database/UnitOfWork.md), [`src/Server/Storage/FileStorage.md`](src/Server/Storage/FileStorage.md), [`src/Server/Services/Core/ImportExport/ImportExport.md`](src/Server/Services/Core/ImportExport/ImportExport.md), [`src/Client/DevCoreApp.Client.Desktop/Core/UI/Components/HDataGrid.md`](src/Client/DevCoreApp.Client.Desktop/Core/UI/Components/HDataGrid.md), the server's [`src/Server/Api/CLAUDE.md`](src/Server/Api/CLAUDE.md) and end-to-end feature guide [`src/Server/Api/CONTRIBUTING.md`](src/Server/Api/CONTRIBUTING.md), and the clients' [`Desktop/CLAUDE.md`](src/Client/DevCoreApp.Client.Desktop/CLAUDE.md) and [`Mobile/CLAUDE.md`](src/Client/DevCoreApp.Client.Mobile/CLAUDE.md).
+Subsystem guides also live next to the code: [`src/Server/Database/UnitOfWork.md`](src/Server/Database/UnitOfWork.md), [`src/Server/Storage/FileStorage.md`](src/Server/Storage/FileStorage.md), [`src/Server/Services/Core/ImportExport/ImportExport.md`](src/Server/Services/Core/ImportExport/ImportExport.md), [`src/Client/DevCoreApp.Client.Desktop/Core/UI/Components/HDataGrid.md`](src/Client/DevCoreApp.Client.Desktop/Core/UI/Components/HDataGrid.md) and the end-to-end feature guide [`src/Server/Api/CONTRIBUTING.md`](src/Server/Api/CONTRIBUTING.md).
 
 ## Naming Conventions
 
@@ -353,6 +370,13 @@ Subsystem guides also live next to the code: [`src/Server/Database/UnitOfWork.md
 - **Query classes:** `{Entity}Query` or `Core{Entity}Query`
 - **Permissions:** `Module.Entity.Action` format (e.g., `Sales.Invoice.Approve`)
 - ASP.NET Identity tables keep default names (`AspNetUsers`, `AspNetRoles`, etc.)
+- **One type per file.** Every top-level class, interface, record and struct gets its own `.cs`
+  file named after the type: `IReportService.cs`, `ReportService.cs`, `IDashboardService.cs` and
+  `DashboardService.cs` are four files, never one `ReportServices.cs`. That holds for DTOs and
+  request models, EF configurations (`ProjectConfiguration.cs`), query interfaces and classes,
+  controllers, mocks and test helpers too. Only an enum may share a file with the type that
+  owns it, and `X<T>` with a non-generic `X`. Nested types stay inside their parent. Copy only the
+  `using`s the new file needs.
 
 ## Entity Base Classes
 
@@ -563,28 +587,8 @@ Server.Api/App/Controllers/            InvoiceController.cs
 
 The same feature as *shared template* code would use `Core/` in place of `App/` in each path.
 
-**`Database/Core` is the exception — it is grouped by kind, not by feature, and carries no `Core`
-marker (Rule 3).** Match the existing layout when adding an entity; product entities go under
-`App/Models/<Entity>`:
-
-```
-Database/Core/
-├── ApplicationDbContext.cs              # Org global query filter (IOrganizationScoped), model config
-├── Models/                              # Shared entities: Organization.cs, ApiKey.cs, …
-│   ├── Base/                            # DatabaseBaseObject / DatabaseObject / DatabaseEntityObject
-│   └── <Feature>/                       # Sub-folder only when a feature has several entities
-├── App/Models/                          # Product entities → Server.Database.Core.App.Models.<Entity>
-└── Data/
-    ├── Queries/IInvoiceQuery.cs                        # Query interface
-    ├── Queries/BasicsImplementation/CoreInvoiceQuery.cs # Implementation (Core prefix)
-    ├── Decorators/InvoiceDecorators.cs                  # ToView() / ToRecord() extensions
-    ├── IQueryRepository.cs / IQueryRepositoryFactory.cs # Unit-of-work seam
-    ├── IOperationContext.cs / AuditInterceptor.cs
-    └── IDataSeeder.cs
-```
-
-A new query must be added to `IQueryRepository` (as a `Get{Entity}Query(...)` method) and
-implemented in `CoreQueryRepository` before services can reach it.
+**`Database/Core` is the exception**: it is grouped by kind, not by feature. Read
+[`src/Server/Database/Core/CLAUDE.md`](src/Server/Database/Core/CLAUDE.md) before adding an entity or a query.
 
 ## Things To Always Do
 
@@ -611,7 +615,8 @@ implemented in `CoreQueryRepository` before services can reach it.
 - Never bypass the organization scoping filter with `IgnoreQueryFilters()` unless explicitly required for admin/system operations
 - Never use `ILogger` / `LogInformation` — use `IScopeLog` from DevInstance.LogScope
 - Never write or edit EF Core migration code (migrations, `.Designer.cs`, model snapshots) by hand — generate it with `dotnet ef` (see [EF Core Migrations](#ef-core-migrations))
-- Never edit shared `Core` code in place for a product-only change without fencing it in a `#region project-specific <Product>:` block (or the non-C# equivalent) — see [Marking project-specific deviations](#marking-project-specific-deviations)
+- Never declare two top-level classes, interfaces, records or structs in one file (enums excepted) — see [Naming Conventions](#naming-conventions)
+- Never edit shared `Core` code in place for a product-only change without fencing it in a `#region project-specific <Product>:` block (or the non-C# equivalent) — see [Marking project-specific deviations](#rule-6--marking-project-specific-deviations)
 
 ## Toolkit Library Reference
 

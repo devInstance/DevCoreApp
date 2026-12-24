@@ -80,20 +80,8 @@ public partial class NewUser
             return;
         }
 
-        string? createdUserId = null;
-
         await Host.ServiceSubmitAsync(
-            async () =>
-            {
-                var result = await UserService.CreateUserAsync(Input, SelectedRole, OrganizationIdOrNull);
-                createdUserId = result.Result?.Id;
-                return result;
-            }
-        );
-
-        if (!Host.IsError && !string.IsNullOrEmpty(createdUserId))
-        {
-            NavigationManager.NavigateTo($"/admin/users/{createdUserId}/edit");
-        }
+            async () => await UserService.CreateUserAsync(Input, SelectedRole, OrganizationIdOrNull),
+            success: user => NavigationManager.NavigateTo($"/admin/users/{user!.Id}/edit"));
     }
 }

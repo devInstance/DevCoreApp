@@ -1,4 +1,5 @@
 using DevInstance.BlazorToolkit.Tools;
+using DevInstance.DevCoreApp.Client.Desktop.Core.Modules;
 using DevInstance.DevCoreApp.Client.Desktop.Core.UI;
 using DevInstance.DevCoreApp.Client.Services.Core;
 using DevInstance.DevCoreApp.Client.Services.Core.Api;
@@ -36,6 +37,8 @@ public class Program
         // ones so they win; sign in with any email and password.
         builder.Services.AddBlazorServicesMocks(typeof(DevInstance.DevCoreApp.Client.Services.Mocks.Core.Auth.AuthServiceMock).Assembly);
 #endif
+
+        builder.Services.AddDesktopModules(typeof(Program).Assembly);
 
         var host = builder.Build();
 

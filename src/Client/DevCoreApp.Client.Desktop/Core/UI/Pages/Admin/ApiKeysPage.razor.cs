@@ -188,15 +188,14 @@ public partial class ApiKeysPage
 
         await Host.ServiceReadAsync(
             async () => await KeyService.CreateKeyAsync(CreateItem),
-            result => createdResult = result
+            result =>
+            {
+                createdResult = result;
+                showCreateModal = false;
+                showKeyModal = true;
+                keyCopied = false;
+            }
         );
-
-        if (!Host.IsError && createdResult != null)
-        {
-            showCreateModal = false;
-            showKeyModal = true;
-            keyCopied = false;
-        }
     }
 
     // ---------- Show Key Modal ----------
@@ -233,15 +232,11 @@ public partial class ApiKeysPage
     {
         if (RevokingKey == null) return;
 
-        await Host.ServiceSubmitAsync(
-            async () => await KeyService.RevokeKeyAsync(RevokingKey.Id)
-        );
-
+        var id = RevokingKey.Id;
         RevokingKey = null;
 
-        if (!Host.IsError)
-        {
-            await LoadKeys(KeyList?.Page ?? 0, KeyList?.SortField(), KeyList?.IsAscending(), KeyList?.Search);
-        }
+        await Host.ServiceSubmitAsync(
+            async () => await KeyService.RevokeKeyAsync(id),
+            sucessAsync: _ => LoadKeys(KeyList?.Page ?? 0, KeyList?.SortField(), KeyList?.IsAscending(), KeyList?.Search));
     }
 }

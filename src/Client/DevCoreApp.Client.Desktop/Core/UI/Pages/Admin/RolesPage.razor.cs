@@ -175,14 +175,9 @@ public partial class RolesPage
     private async Task OnCreateRole()
     {
         await Host.ServiceSubmitAsync(
-            async () => await RoleService.CreateRoleAsync(CreateItem)
-        );
-
-        if (!Host.IsError)
-        {
-            CloseCreateModal();
-            await LoadRoles(0, SortField, IsAsc, null);
-        }
+            async () => await RoleService.CreateRoleAsync(CreateItem),
+            success: _ => CloseCreateModal(),
+            sucessAsync: _ => LoadRoles(0, SortField, IsAsc, null));
     }
 
     // ---------- Delete Modal ----------
@@ -201,15 +196,11 @@ public partial class RolesPage
     {
         if (DeletingRole == null) return;
 
-        await Host.ServiceSubmitAsync(
-            async () => await RoleService.DeleteRoleAsync(DeletingRole.Id)
-        );
-
+        var id = DeletingRole.Id;
         DeletingRole = null;
 
-        if (!Host.IsError)
-        {
-            await LoadRoles(RoleList?.Page ?? 0, RoleList?.SortField(), RoleList?.IsAscending(), RoleList?.Search);
-        }
+        await Host.ServiceSubmitAsync(
+            async () => await RoleService.DeleteRoleAsync(id),
+            sucessAsync: _ => LoadRoles(RoleList?.Page ?? 0, RoleList?.SortField(), RoleList?.IsAscending(), RoleList?.Search));
     }
 }

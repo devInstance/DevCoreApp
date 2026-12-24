@@ -1,3 +1,6 @@
+@using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags
+@inject DesktopExtensions Extensions
+
 <div class="sidebar-nav">
     <nav class="nav flex-column">
         <div class="nav-item">
@@ -13,6 +16,8 @@
                     <span>My Profile</span>
                 </NavLink>
             </div>
+
+            <ExtensionSlot Components="Extensions.Navigation" />
 
             @* Each link needs the permission its page requires (the same one the API enforces),
                so users only see what they can open. Import has no permission of its own yet; it
@@ -96,6 +101,16 @@
                             </NavLink>
                         </div>
                     </AuthorizeView>
+                    <AuthorizeView Context="mcp" Policy="@FeatureClaims.Policy(FeatureClaims.Mcp)">
+                        <AuthorizeView Context="item" Policy="Admin.AccessTokens.Manage">
+                            <div class="nav-item">
+                                <NavLink class="nav-link" href="admin/access-tokens">
+                                    <i class="bi bi-person-badge me-2"></i>
+                                    <span>Access Tokens</span>
+                                </NavLink>
+                            </div>
+                        </AuthorizeView>
+                    </AuthorizeView>
                     <AuthorizeView Context="item" Policy="Admin.Webhooks.View">
                         <div class="nav-item">
                             <NavLink class="nav-link" href="admin/webhooks">
@@ -112,6 +127,7 @@
                             </NavLink>
                         </div>
                     </AuthorizeView>
+                    <ExtensionSlot Components="Extensions.AdministrationLinks" />
                 </div>
             </div>
         </AuthorizeView>
@@ -120,4 +136,6 @@
 
 @code {
     private bool adminCollapsed;
+
+    protected override void OnInitialized() => adminCollapsed = Extensions.CollapseAdministration;
 }

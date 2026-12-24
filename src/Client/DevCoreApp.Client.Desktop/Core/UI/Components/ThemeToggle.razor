@@ -3,6 +3,7 @@
 @inject ICurrentUserState CurrentUser
 @inject AuthenticationStateProvider AuthState
 @inject IJSRuntime JS
+@inject DesktopExtensions Extensions
 
 <div class="dropdown">
     <button class="btn btn-link dropdown-toggle p-1" type="button" data-bs-toggle="dropdown"
@@ -10,7 +11,7 @@
         <i class="bi @CurrentIcon fs-5"></i>
     </button>
     <ul class="dropdown-menu dropdown-menu-end">
-        @foreach (var (theme, icon) in Themes)
+        @foreach (var (theme, icon, _) in Themes)
         {
             <li>
                 <button class="dropdown-item d-flex align-items-center" @onclick="() => SetThemeAsync(theme)">
@@ -27,12 +28,17 @@
 </div>
 
 @code {
-    private static readonly (string Theme, string Icon)[] Themes =
-        { ("Light", "bi-sun"), ("Dark", "bi-moon"), ("System", "bi-display") };
+    private IEnumerable<ThemeOption> Themes =>
+        [new("Light", "bi-sun"), new("Dark", "bi-moon"), .. Extensions.Themes, new("System", "bi-display")];
 
     private string currentTheme = "System";
 
-    private string CurrentIcon => Themes.First(t => t.Theme == currentTheme).Icon;
+    private string CurrentIcon => Current?.Icon ?? "bi-display";
+
+    // Null when the saved theme no longer exists.
+    private ThemeOption? Current => Themes.FirstOrDefault(t => t.Name == currentTheme);
+
+    private ValueTask ApplyAsync() => JS.InvokeVoidAsync("themeInterop.setTheme", currentTheme, Current?.BootstrapMode);
 
     protected override void OnInitialized() => AuthState.AuthenticationStateChanged += OnAuthStateChanged;
 
@@ -55,7 +61,7 @@
         if (!string.IsNullOrEmpty(theme) && theme != currentTheme)
         {
             currentTheme = theme;
-            await JS.InvokeVoidAsync("themeInterop.setTheme", theme);
+            await ApplyAsync();
             await InvokeAsync(StateHasChanged);
         }
     }
@@ -63,7 +69,7 @@
     private async Task SetThemeAsync(string theme)
     {
         currentTheme = theme;
-        await JS.InvokeVoidAsync("themeInterop.setTheme", theme);
+        await ApplyAsync();
 
         if (CurrentUser.User != null)
         {

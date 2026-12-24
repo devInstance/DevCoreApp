@@ -13,6 +13,11 @@
             var resolved = (!theme || theme === "System")
                 ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
                 : theme.toLowerCase();
+            var mode = localStorage.getItem("theme-bootstrap-mode"); // product themes only, see theme.js
+            if (mode) {
+                document.documentElement.setAttribute("data-app-theme", resolved);
+                resolved = mode;
+            }
             document.documentElement.setAttribute("data-bs-theme", resolved);
         })();
     </script>

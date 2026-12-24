@@ -1,0 +1,105 @@
+@page "/user/access-tokens"
+@attribute [Authorize]
+@using DevInstance.DevCoreApp.Shared.Model.Core.AccessTokens
+
+<PageTitle>Access Tokens</PageTitle>
+
+<div class="page-header">
+    <h1>Access Tokens</h1>
+    <p class="text-muted">
+        Personal access tokens let an AI client (through the MCP endpoint) act as you, with your permissions,
+        in the organization you are working in now. Treat a token like a password, and revoke it when the client no longer needs it.
+    </p>
+</div>
+
+<AccessTokenList @ref="list">
+    <Toolbar>
+        <button class="btn btn-primary" @onclick="ShowCreateModal" disabled="@Host.InProgress">
+            <i class="bi bi-plus-lg me-1"></i>New token
+        </button>
+    </Toolbar>
+</AccessTokenList>
+
+<h2 class="h5 mt-5">Connected apps</h2>
+<p class="text-muted">
+    AI clients you signed in to with your account — Claude.ai or Claude Desktop connectors, for example. Each acts as you
+    in the organization you chose when you approved it. Disconnect any you no longer use.
+</p>
+<ConnectedAppList />
+
+@if (showCreateModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <EditForm Model="CreateRequest" OnValidSubmit="OnCreateToken">
+                    <DataAnnotationsValidator />
+                    <div class="modal-header">
+                        <h5 class="modal-title">New access token</h5>
+                        <button type="button" class="btn-close" @onclick="() => showCreateModal = false"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if (Host.IsError)
+                        {
+                            <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
+                        }
+                        <div class="form-floating mb-3">
+                            <InputText @bind-Value="CreateRequest.Name" id="TokenName" class="form-control" placeholder="Name" />
+                            <label for="TokenName">Name — which client will use it</label>
+                            <ValidationMessage For="() => CreateRequest.Name" class="text-danger" />
+                        </div>
+                        <div class="form-floating mb-3">
+                            <InputSelect @bind-Value="ExpiresInDays" id="TokenExpires" class="form-select">
+                                <option value="7">7 days</option>
+                                <option value="30">30 days</option>
+                                <option value="90">90 days</option>
+                                <option value="365">1 year</option>
+                                <option value="0">Never</option>
+                            </InputSelect>
+                            <label for="TokenExpires">Expires</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="() => showCreateModal = false">Cancel</button>
+                        <button type="submit" class="btn btn-primary" disabled="@Host.InProgress">Create</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@if (createdResult != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Token created</h5>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning mb-3">
+                        <i class="bi bi-exclamation-triangle me-1"></i>
+                        <strong>Copy this token now.</strong> It is not stored and will not be shown again.
+                    </div>
+                    <div class="input-group mb-2">
+                        <input type="text" class="form-control font-monospace" readonly value="@createdResult.PlainTextToken" />
+                        <button class="btn btn-outline-secondary" type="button" @onclick="CopyToken" title="Copy">
+                            <i class="bi bi-clipboard"></i>
+                        </button>
+                    </div>
+                    @if (copied)
+                    {
+                        <small class="text-success"><i class="bi bi-check-lg"></i> Copied</small>
+                    }
+                    <p class="small text-muted mt-3 mb-0">
+                        Configure your AI client to send it as <code>Authorization: Bearer &lt;token&gt;</code> to the MCP endpoint.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" @onclick="CloseCreatedModal">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

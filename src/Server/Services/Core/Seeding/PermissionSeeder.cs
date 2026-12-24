@@ -76,13 +76,11 @@ public class PermissionSeeder : IDataSeeder
         var permissionsByKey = await _db.Permissions
             .ToDictionaryAsync(p => p.Key, cancellationToken);
 
-        await SyncRolePermissionsAsync("Owner", allKeys, permissionsByKey, cancellationToken);
-        await SyncRolePermissionsAsync("Admin", allKeys, permissionsByKey, cancellationToken);
-
-        var userPermissionKeys = allKeys
-            .Where(k => k.EndsWith(".View"))
-            .ToList();
-        await SyncRolePermissionsAsync("User", userPermissionKeys, permissionsByKey, cancellationToken);
+        foreach (var role in new[] { "Owner", "Admin", "User" })
+        {
+            var roleKeys = allKeys.Where(k => PermissionDefinitions.IsGrantedByDefault(k, role)).ToList();
+            await SyncRolePermissionsAsync(role, roleKeys, permissionsByKey, cancellationToken);
+        }
     }
 
     private async Task EnsureSystemRoleAsync(string roleName, string description)

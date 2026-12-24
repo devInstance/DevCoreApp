@@ -176,16 +176,15 @@ public partial class WebhooksPage
     {
         await Host.ServiceReadAsync(
             async () => await WebhookService.GetSubscriptionAsync(sub.Id),
-            result => EditItem = result
+            result =>
+            {
+                EditItem = result;
+                editingId = sub.Id;
+                isEditMode = true;
+                showSecretNotice = false;
+                showModal = true;
+            }
         );
-
-        if (Host.IsError)
-            return;
-
-        editingId = sub.Id;
-        isEditMode = true;
-        showSecretNotice = false;
-        showModal = true;
     }
 
     private void CloseModal()
@@ -197,36 +196,25 @@ public partial class WebhooksPage
 
     private async Task OnSaveSubscription()
     {
-        if (isEditMode && editingId != null)
-        {
-            await Host.ServiceReadAsync(
-                async () => await WebhookService.UpdateSubscriptionAsync(editingId, EditItem),
-                result => EditItem = result
-            );
-        }
-        else
-        {
-            await Host.ServiceReadAsync(
-                async () => await WebhookService.CreateSubscriptionAsync(EditItem),
-                result => EditItem = result
-            );
-        }
-
-        if (!Host.IsError)
-        {
-            if (!isEditMode)
+        await Host.ServiceReadAsync(
+            async () => isEditMode && editingId != null
+                ? await WebhookService.UpdateSubscriptionAsync(editingId, EditItem)
+                : await WebhookService.CreateSubscriptionAsync(EditItem),
+            result =>
             {
+                if (isEditMode)
+                {
+                    CloseModal();
+                    return;
+                }
+
+                // Stay open after a create: the secret is shown only now.
+                EditItem = result;
                 isEditMode = true;
-                editingId = EditItem.Id;
-                showSecretNotice = !string.IsNullOrWhiteSpace(EditItem.Secret);
-            }
-            else
-            {
-                CloseModal();
-            }
-
-            await LoadSubscriptions(0, SortField, IsAsc, null);
-        }
+                editingId = result.Id;
+                showSecretNotice = !string.IsNullOrWhiteSpace(result.Secret);
+            },
+            sucessAsync: _ => LoadSubscriptions(0, SortField, IsAsc, null));
     }
 
     // ---------- Delete Modal ----------
@@ -245,15 +233,11 @@ public partial class WebhooksPage
     {
         if (DeletingSub == null) return;
 
-        await Host.ServiceSubmitAsync(
-            async () => await WebhookService.DeleteSubscriptionAsync(DeletingSub.Id)
-        );
-
+        var id = DeletingSub.Id;
         DeletingSub = null;
 
-        if (!Host.IsError)
-        {
-            await LoadSubscriptions(SubscriptionList?.Page ?? 0, SubscriptionList?.SortField(), SubscriptionList?.IsAscending(), SubscriptionList?.Search);
-        }
+        await Host.ServiceSubmitAsync(
+            async () => await WebhookService.DeleteSubscriptionAsync(id),
+            sucessAsync: _ => LoadSubscriptions(SubscriptionList?.Page ?? 0, SubscriptionList?.SortField(), SubscriptionList?.IsAscending(), SubscriptionList?.Search));
     }
 }

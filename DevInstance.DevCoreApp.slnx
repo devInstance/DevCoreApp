@@ -38,6 +38,12 @@
     <Project Path="src/Server/Email/Ses/EmailProcessor.Ses.csproj" />
     <Project Path="src/Server/Email/Smtp/EmailProcessor.Smtp.csproj" />
   </Folder>
+  <Folder Name="/Server/Integrations/">
+    <Project Path="src/Server/Integrations/Email/Abstractions/EmailIntegration.Abstractions.csproj" />
+    <Project Path="src/Server/Integrations/Email/Graph/EmailIntegration.Graph.csproj" />
+    <Project Path="src/Server/Integrations/Calendar/Abstractions/CalendarIntegration.Abstractions.csproj" />
+    <Project Path="src/Server/Integrations/Calendar/Graph/CalendarIntegration.Graph.csproj" />
+  </Folder>
   <Folder Name="/Server/Storage/">
     <Project Path="src/Server/Storage/Processor/StorageProcessor.csproj" />
     <Project Path="src/Server/Storage/Local/StorageProcessor.Local.csproj" />
@@ -58,6 +64,12 @@
       <BuildType Solution="ServiceMocks|*" Project="Debug" />
     </Project>
     <Project Path="tests/Server/Integration/Integration.Tests.csproj">
+      <BuildType Solution="ServiceMocks|*" Project="Debug" />
+    </Project>
+    <Project Path="tests/Server/Integrations/EmailIntegration.Graph.Tests/EmailIntegration.Graph.Tests.csproj">
+      <BuildType Solution="ServiceMocks|*" Project="Debug" />
+    </Project>
+    <Project Path="tests/Server/Integrations/CalendarIntegration.Graph.Tests/CalendarIntegration.Graph.Tests.csproj">
       <BuildType Solution="ServiceMocks|*" Project="Debug" />
     </Project>
     <Project Path="tests/Shared/TestUtils/TestUtils.csproj">

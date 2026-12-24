@@ -2,6 +2,7 @@ using System.Security.Claims;
 using DevInstance.DevCoreApp.Client.Services.Core.Auth;
 using DevInstance.DevCoreApp.Shared.Model.Core;
 using DevInstance.DevCoreApp.Shared.Model.Core.Permissions;
+using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags;
 using DevInstance.DevCoreApp.Shared.Model.Core.UserAdmin;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
@@ -18,6 +19,21 @@ public class ApiAuthenticationStateProviderTests
         Roles = new[] { "Admin" },
         Permissions = new[] { PermissionDefinitions.Admin.Users.View }
     };
+
+    [Fact]
+    public async Task feature_policy_matches_only_enabled_flags()
+    {
+        var provider = new ClientPermissionPolicyProvider(Options.Create(new AuthorizationOptions()));
+        var user = User();
+        user.Features = new[] { "Marketing" };
+        var principal = ApiAuthenticationStateProvider.BuildPrincipal(user);
+
+        Assert.True(principal.HasClaim(FeatureClaims.Type, "Marketing"));
+        Assert.True(Satisfies((await provider.GetPolicyAsync(FeatureClaims.Policy("Marketing")))!, principal));
+        Assert.False(Satisfies((await provider.GetPolicyAsync(FeatureClaims.Policy("Reports")))!, principal));
+        Assert.False(Satisfies((await provider.GetPolicyAsync(FeatureClaims.Policy("Marketing")))!,
+                               ApiAuthenticationStateProvider.BuildPrincipal(User())));
+    }
 
     [Fact]
     public void principal_carries_identity_roles_and_permissions()

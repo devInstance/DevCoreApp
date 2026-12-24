@@ -28,7 +28,13 @@ public class UserProfileItem : IModelItem
 
     [Phone]
     [Display(Name = "Phone Number")]
-    public string PhoneNumber { get; set; }
+    public string PhoneNumber
+    {
+        get => phoneNumber;
+        // An emptied form field arrives as "", which the validation attribute rejects.
+        set => phoneNumber = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+    private string phoneNumber;
 
     public string Roles { get; set; } = string.Empty;
 

@@ -105,16 +105,3 @@ public class ImportValidateBindingTests
         Assert.Equal("EntityType", result.Errors!.Single().PropertyName);
     }
 }
-
-/// <summary>Binds <see cref="ImportValidateForm"/> exactly as the real action does and echoes it.</summary>
-[Route("api/import-export")]
-public class ImportValidateEchoController : ApiControllerBase
-{
-    [HttpPost("import/validate")]
-    public ActionResult<ImportValidationResult> Validate([FromForm] ImportValidateForm form) =>
-        HandleService(() => ServiceActionResult<ImportValidationResult>.OK(new ImportValidationResult
-        {
-            SessionId = $"{form.EntityType}|{form.OrganizationId ?? "(none)"}|{form.File.FileName}|{form.File.Length}|"
-                + string.Join(";", form.Mappings.Select(m => $"{m.SourceColumnIndex}:{m.SourceColumnName}->{m.TargetField ?? "(none)"}"))
-        }));
-}

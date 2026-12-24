@@ -78,13 +78,16 @@ public class CoreEmailLogQuery : CoreDatabaseObjectQuery<EmailLog, CoreEmailLogQ
 
     public IEmailLogQuery Search(string search)
     {
-        // Case-insensitive: both sides lower-cased, which every provider (and InMemory) translates.
-        var term = search.ToLowerInvariant();
-        currentQuery = from el in currentQuery
-                       where el.Subject.ToLower().Contains(term) ||
-                             el.ToAddress.ToLower().Contains(term) ||
-                             el.FromAddress.ToLower().Contains(term)
-                       select el;
+        // Every word must match some column. Both sides are lower-cased, which every provider translates.
+        foreach (var term in SearchTokens.Split(search))
+        {
+            currentQuery = from el in currentQuery
+                           where el.Subject.ToLower().Contains(term) ||
+                                 el.ToAddress.ToLower().Contains(term) ||
+                                 el.FromAddress.ToLower().Contains(term)
+                           select el;
+        }
+
         return this;
     }
 

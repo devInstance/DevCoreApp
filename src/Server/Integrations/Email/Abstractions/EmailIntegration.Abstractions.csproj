@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Library</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>DevInstance.DevCoreApp.Server.Integrations.Email.Abstractions</AssemblyName>
+        <RootNamespace>DevInstance.DevCoreApp.Server.Integrations.Email</RootNamespace>
+        <Configurations>Debug;Release;ServiceMocks</Configurations>
+    </PropertyGroup>
+
+    <!--
+      Package references are limited to the Microsoft.Extensions abstractions needed to bind
+      configuration and register the resolver. No provider SDK may be referenced here or anywhere
+      outside its own adapter project.
+
+      Not to be confused with src/Server/Email (EmailProcessor), which sends outbound mail.
+      This reads mail from a connected mailbox; the two share no types.
+    -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.16" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+    </ItemGroup>
+
+</Project>

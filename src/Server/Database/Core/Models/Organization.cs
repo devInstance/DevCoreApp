@@ -16,4 +16,9 @@ public class Organization : DatabaseEntityObject
     public string Type { get; set; } = string.Empty;
     public string? Settings { get; set; }
     public int SortOrder { get; set; }
+
+    public string? Location { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? ContactEmail { get; set; }
 }

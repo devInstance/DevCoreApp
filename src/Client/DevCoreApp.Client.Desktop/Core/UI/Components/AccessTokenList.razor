@@ -1,0 +1,98 @@
+@using DevInstance.DevCoreApp.Shared.Model.Core.AccessTokens
+@* Personal access tokens in a grid: the user's own (AdminView=false) or every user's in the
+   administrator's organizations (AdminView=true). Shared by Pages/User/AccessTokens and
+   Pages/Admin/AccessTokensAdmin. *@
+
+<div class="row mb-3">
+    <div class="col col-md-6 col-lg-4">
+        <HSearchBar @bind-Value="SearchTerm" Placeholder="Search tokens..." OnSearch="OnSearch" Disabled="Host.InProgress" />
+    </div>
+    <div class="col col-md-6 col-lg-8">
+        <div class="float-end">@Toolbar</div>
+    </div>
+</div>
+
+@if (Host.IsError)
+{
+    <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
+}
+
+<HDataGrid TItem="PersonalAccessTokenItem"
+           Data="TokenList"
+           Columns="Columns"
+           IsLoading="Host.InProgress"
+           OnSort="OnSortAsync"
+           OnPageChanged="OnPageChangedAsync"
+           OnColumnsChanged="OnColumnsChanged">
+    <ColumnTemplates>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="prefix" Context="token">
+            <code>@token.Prefix…</code>
+        </HColumnTemplate>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="owner" Context="token">
+            @token.OwnerName <small class="text-muted d-block">@token.OwnerEmail</small>
+        </HColumnTemplate>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="createdate" Context="token">
+            @LocalClock.Format(token.CreateDate, "yyyy-MM-dd")
+        </HColumnTemplate>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="expiresat" Context="token">
+            @if (token.ExpiresAt.HasValue) { @LocalClock.Format(token.ExpiresAt, "yyyy-MM-dd") }
+            else { <span class="text-muted">Never</span> }
+        </HColumnTemplate>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="usedat" Context="token">
+            @if (token.LastUsedAt.HasValue) { @LocalClock.Format(token.LastUsedAt, "yyyy-MM-dd HH:mm") }
+            else { <span class="text-muted">Never</span> }
+        </HColumnTemplate>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="status" Context="token">
+            @switch (token.Status)
+            {
+                case PersonalAccessTokenStatus.Revoked: <span class="badge bg-danger">Revoked</span> break;
+                case PersonalAccessTokenStatus.Expired: <span class="badge bg-warning text-dark">Expired</span> break;
+                default: <span class="badge bg-success">Active</span> break;
+            }
+        </HColumnTemplate>
+        <HColumnTemplate TItem="PersonalAccessTokenItem" Field="actions" Context="token">
+            @if (token.Status == PersonalAccessTokenStatus.Active)
+            {
+                <button class="btn btn-sm btn-outline-danger" title="Revoke" @onclick="() => RevokingToken = token" @onclick:stopPropagation="true">
+                    <i class="bi bi-x-circle"></i>
+                </button>
+            }
+        </HColumnTemplate>
+    </ColumnTemplates>
+    <EmptyContent>
+        <p>@(AdminView ? "No access tokens found." : "You have no access tokens yet.")</p>
+    </EmptyContent>
+    <SearchContent>
+        <div class="alert alert-light">
+            Searching for <strong>@context</strong>
+            <button type="button" class="btn-close ms-2" @onclick="OnClearSearch"></button>
+        </div>
+    </SearchContent>
+</HDataGrid>
+
+<GridSettings Columns="Columns" OnSave="OnSave" PageSize="pageCount" TItem="PersonalAccessTokenItem" />
+
+@if (RevokingToken != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Revoke access token</h5>
+                    <button type="button" class="btn-close" @onclick="() => RevokingToken = null"></button>
+                </div>
+                <div class="modal-body">
+                    <p>
+                        Revoke <strong>@RevokingToken.Name</strong> (<code>@RevokingToken.Prefix…</code>)
+                        @if (AdminView && !string.IsNullOrEmpty(RevokingToken.OwnerName)) { <span>of @RevokingToken.OwnerName</span> }?
+                    </p>
+                    <p class="text-danger">This cannot be undone. Any AI client using this token stops working immediately.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="() => RevokingToken = null">Cancel</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmRevoke" disabled="@Host.InProgress">Revoke</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

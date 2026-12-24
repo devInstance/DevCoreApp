@@ -82,13 +82,16 @@ public class CoreBackgroundTaskQuery : CoreDatabaseObjectQuery<BackgroundTask, C
 
     public IBackgroundTaskQuery Search(string search)
     {
-        // Case-insensitive: both sides lower-cased, which every provider (and InMemory) translates.
-        var term = search.ToLowerInvariant();
-        currentQuery = from bt in currentQuery
-                       where bt.TaskType.ToLower().Contains(term) ||
-                             (bt.ResultReference != null && bt.ResultReference.ToLower().Contains(term)) ||
-                             (bt.ErrorMessage != null && bt.ErrorMessage.ToLower().Contains(term))
-                       select bt;
+        // Every word must match some column. Both sides are lower-cased, which every provider translates.
+        foreach (var term in SearchTokens.Split(search))
+        {
+            currentQuery = from bt in currentQuery
+                           where bt.TaskType.ToLower().Contains(term) ||
+                                 (bt.ResultReference != null && bt.ResultReference.ToLower().Contains(term)) ||
+                                 (bt.ErrorMessage != null && bt.ErrorMessage.ToLower().Contains(term))
+                           select bt;
+        }
+
         return this;
     }
 

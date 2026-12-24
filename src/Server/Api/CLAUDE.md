@@ -81,6 +81,52 @@ Queue emails via `IBackgroundWorker.Submit()` with a `BackgroundRequestItem` of 
 ### Import/Export Engine
 Generic CSV/Excel import and export for any entity type via handler pattern. Full documentation: [`../Services/Core/ImportExport/ImportExport.md`](../Services/Core/ImportExport/ImportExport.md).
 
+### MCP Server (`Core/Mcp`)
+User-facing setup (enabling, tokens, connecting clients): [`docs/Mcp.md`](../../../docs/Mcp.md).
+An MCP (Model Context Protocol) endpoint for AI clients, hosted in this app over Streamable HTTP
+(official `ModelContextProtocol.AspNetCore` SDK). **Off by default** — `Mcp:Enabled`, `Mcp:Path`
+(default `/mcp`, never under `/api`), `Mcp:SessionMode` (default `Stateless`). Core contributes only
+`whoami`.
+- **Adding tools:** an `[McpServerToolType]` class with `[McpServerTool]` methods, registered from the
+  feature's own wiring with `services.AddMcpTools<T>()` or `AddMcpToolsFromAssembly(asm)` (order vs.
+  `AddCoreMcpServer` does not matter). A tool is a controller action in another shape: inject the
+  **service interface** as a method parameter, make one call, unwrap with `GetResultOrThrow()`. Never
+  reach the repository.
+- **Put the same `[Authorize(Policy = PermissionDefinitions…)]` on the tool as on the matching
+  controller action** — the endpoint only proves the caller is signed in; the policy is what hides the
+  tool from `tools/list` and refuses the call.
+- `McpToolInvocationFilter` logs each call once (user, organization, tool, outcome, duration; never
+  arguments or results) and maps exceptions like `/api` does; 5xx becomes a fixed message plus the
+  correlation id. Two hooks because the SDK refuses unauthorized/unknown-tool calls before any
+  call-tool filter runs.
+- **Authentication: bearer tokens only, MCP only.** The endpoint authenticates through the `Mcp` policy
+  scheme, which forwards to the first `IMcpBearerTokenScheme` that claims the token. Personal access
+  tokens (`pat_…`, `Core/Mcp/Authentication`) are the first, OAuth access tokens (`oat_…`) the second.
+  The host's login JWT and `X-Api-Key` do not open `/mcp`, and neither token opens `/api`.
+- **OAuth for connectors (`Core/OAuth` + `Services/Core/OAuth`, off unless `Mcp:OAuth:Enabled`)** —
+  Claude.ai / Claude Desktop custom connectors sign in by URL alone. A hand-rolled authorization server:
+  opaque `oat_`/`ort_` tokens stored as SHA-256 hashes (no JWT, no OpenIddict), open dynamic client
+  registration, PKCE S256 only, refresh rotation with reuse detection, and an **organization picker on
+  the Desktop consent page** (`/oauth/consent`) that binds the grant exactly as a PAT is bound. The
+  protocol endpoints are minimal APIs mapped by `MapCoreMcpServer` (not controllers: OAuth error
+  bodies are `{error, error_description}`, forms are read with `ReadFormAsync` so `UseAntiforgery`
+  leaves them alone), rate-limited per address by an endpoint filter. `Mcp:OAuth:Issuer` is required and
+  never derived from the request. While on, the OAuth scheme is also the endpoint's **challenge scheme**,
+  so every `401` carries `resource_metadata=…`. Grants are "connected apps" on `/user/access-tokens` and
+  `/admin/access-tokens` (`api/me/oauth-grants`, `api/oauth-grants`). Expired rows and abandoned clients
+  are removed daily by `OAuthMaintenanceHostedService`.
+- **Personal access tokens** (`PersonalAccessTokens` table, `Services/Core/AccessTokens`): one user, one
+  organization (stamped at creation), SHA-256 hash only, plaintext returned once. A token is refused
+  once revoked or expired, when its owner is locked out, **or when the owner can no longer see its
+  organization**. Its organization is the request's whole scope via the `BoundOrganization` claim
+  (`PermissionClaimsTransformation`): primary, and the visible set narrowed to it and its sub-organizations
+  the owner can see — never another organization the owner also belongs to (`McpIntegrationTests`). A binding the owner can no longer see yields no permissions and no organizations,
+  never a fallback to the owner's own context. Permissions are the owner's own. Users manage theirs at
+  `/user/access-tokens` (`api/me/access-tokens`, no permission); `Admin.AccessTokens.Manage` lists and
+  revokes everyone's in the admin's organizations (`/admin/access-tokens`). `LastUsedAt` is written by
+  `ExecuteUpdate` at most once a minute, deliberately outside the audit trail, and the table has no
+  database audit trigger (it would copy the hash into `AuditLogs`).
+
 ### Roles
 Defined in `ApplicationRoles`: Owner, Admin, Manager, Employee, Client. Owner is the super-admin role and is typically excluded from user-assignable roles.
 

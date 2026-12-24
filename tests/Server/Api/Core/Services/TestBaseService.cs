@@ -1,4 +1,4 @@
-﻿using DevInstance.DevCoreApp.Shared.Model.Core.Common;
+using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.DevCoreApp.Server.Services;
 using DevInstance.DevCoreApp.Server.Services.Core;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
@@ -11,17 +11,6 @@ using DevInstance.WebServiceToolkit.Common.Tools;
 using DevInstance.WebServiceToolkit.Database.Queries;
 
 namespace DevInstance.DevCoreApp.Server.Tests.Core.Services;
-
-internal class TestBaseServiceEntity : DatabaseEntityObject
-{
-
-}
-public interface ITestBaseServiceQuery : /*IModelQuery<TestBaseServiceEntity, ITestBaseServiceQuery>,*/
-                                   IQSearchable<ITestBaseServiceQuery>,
-                                    IQPageable<ITestBaseServiceQuery>
-{
-
-}
 
 internal class TestBaseService : BaseService
 {

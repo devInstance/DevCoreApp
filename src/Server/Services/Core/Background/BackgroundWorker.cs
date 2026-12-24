@@ -66,10 +66,10 @@ public class BackgroundWorker : BackgroundService, IBackgroundWorker
         var query = repository.GetBackgroundTaskQuery(null!);
         var task = query.CreateNew();
 
-        task.TaskType = MapRequestType(item.RequestType);
+        task.TaskType = MapRequestType(item);
         task.Payload = SerializePayload(item.Content);
         task.Status = BackgroundTaskStatus.Queued;
-        task.MaxRetries = GetMaxRetries(item.RequestType);
+        task.MaxRetries = item.MaxRetries ?? GetMaxRetries(item.RequestType);
         task.ScheduledAt = DateTime.UtcNow;
         task.ResultReference = ExtractResultReference(item);
         task.OrganizationId = await ResolveOrganizationAsync(repository, item);
@@ -125,12 +125,15 @@ public class BackgroundWorker : BackgroundService, IBackgroundWorker
         return _taskWorker.ExecuteAsync(stoppingToken);
     }
 
-    private static string MapRequestType(BackgroundRequestType requestType) => requestType switch
+    private static string MapRequestType(BackgroundRequestItem item) => item.RequestType switch
     {
         BackgroundRequestType.SendEmail => BackgroundTaskTypes.SendEmail,
         BackgroundRequestType.ImportData => BackgroundTaskTypes.ImportData,
         BackgroundRequestType.DeliverWebhook => BackgroundTaskTypes.DeliverWebhook,
-        _ => requestType.ToString()
+        BackgroundRequestType.Custom => !string.IsNullOrEmpty(item.TaskType)
+            ? item.TaskType
+            : throw new ArgumentException("A custom background request needs a TaskType.", nameof(item)),
+        _ => item.RequestType.ToString()
     };
 
     private static string SerializePayload(object content)
@@ -165,6 +168,6 @@ public class BackgroundWorker : BackgroundService, IBackgroundWorker
                 ? $"WebhookDelivery:{webhookRequest.DeliveryId}"
                 : null;
         }
-        return null;
+        return item.ResultReference;
     }
 }

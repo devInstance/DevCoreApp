@@ -8,6 +8,7 @@ public class RefreshToken : DatabaseBaseObject
     public Guid UserId { get; set; }
     public ApplicationUser User { get; set; } = null!;
 
+    [AuditExclude]
     public string TokenHash { get; set; } = string.Empty;
     public DateTime ExpiresAt { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -15,6 +16,7 @@ public class RefreshToken : DatabaseBaseObject
 
     public DateTime? RevokedAt { get; set; }
     public string? RevokedByIp { get; set; }
+    [AuditExclude]
     public string? ReplacedByTokenHash { get; set; }
 
     public bool IsExpired => DateTime.UtcNow >= ExpiresAt;

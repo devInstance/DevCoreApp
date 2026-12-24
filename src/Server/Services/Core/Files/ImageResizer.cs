@@ -17,17 +17,28 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.Files;
 public static class ImageResizer
 {
     /// <summary>
+    /// Larger images are not decoded. A few kilobytes of PNG can describe gigabytes of pixels, so the byte limit on
+    /// uploads does not protect the server's memory.
+    /// </summary>
+    public const long MaxPixels = 50_000_000;
+
+    /// <summary>
     /// Scales <paramref name="imageData"/> to fit inside <paramref name="maxWidth"/> x
     /// <paramref name="maxHeight"/>, preserving aspect ratio, and re-encodes it as
     /// <paramref name="format"/>. Images already smaller than the box are re-encoded but
     /// never enlarged. <paramref name="quality"/> is ignored by formats that have no quality
     /// setting (PNG).
     /// </summary>
-    /// <returns>Encoded bytes, or null when the data could not be decoded as an image.</returns>
+    /// <returns>Encoded bytes, or null when the data is not a readable image or has more than <see cref="MaxPixels"/>.</returns>
     public static byte[]? Resize(byte[] imageData, int maxWidth, int maxHeight,
                                  SKEncodedImageFormat format, int quality = 90)
     {
-        using var original = SKBitmap.Decode(imageData);
+        using var encoded = SKData.CreateCopy(imageData);
+        using var codec = SKCodec.Create(encoded);
+        if (codec == null || (long)codec.Info.Width * codec.Info.Height > MaxPixels)
+            return null;
+
+        using var original = SKBitmap.Decode(codec);
         if (original == null)
             return null;
 

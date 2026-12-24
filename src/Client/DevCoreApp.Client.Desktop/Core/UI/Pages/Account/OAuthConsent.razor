@@ -1,0 +1,136 @@
+@page "/oauth/consent"
+@attribute [Authorize]
+@using DevInstance.DevCoreApp.Client.Services.Core.OAuth
+@using DevInstance.DevCoreApp.Shared.Model.Core.OAuth
+@inject IOAuthConsentService Consent
+@inject NavigationManager Navigation
+@* The approval step of the MCP OAuth flow (docs/mcp-oauth-plan.md §4.5). The server's
+   /oauth/authorize sends the browser here with ?request=<id>; [Authorize] sends an anonymous user
+   through the login page and back. Approve or deny returns the client's redirect URL, which the
+   page leaves the app for. The server serves this route with frame protection. *@
+
+<PageTitle>Connect an application</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6 col-xl-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                @if (leaving)
+                {
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary mb-3" role="status"></div>
+                        <p class="mb-0">Returning to the application…</p>
+                    </div>
+                }
+                else if (Host.IsError && request == null)
+                {
+                    <h1 class="h4 mb-3">This request cannot be used</h1>
+                    <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
+                    <p class="text-muted mb-0">Close this window and start the connection again from the application.</p>
+                }
+                else if (request == null)
+                {
+                    <div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>
+                }
+                else
+                {
+                    <h1 class="h4 mb-1">Connect @request.ClientName?</h1>
+                    <p class="mb-3">
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis border" title="The application chose this name itself; it has not been checked.">
+                            <i class="bi bi-question-circle me-1"></i>Unverified name
+                        </span>
+                        @if (!string.IsNullOrEmpty(request.ClientUri))
+                        {
+                            <small class="text-muted ms-2">@request.ClientUri</small>
+                        }
+                    </p>
+
+                    <div class="alert alert-warning" role="alert">
+                        <div class="small text-uppercase fw-semibold mb-1">Approval will be sent to</div>
+                        <div class="fs-5 font-monospace text-break">@request.RedirectHost</div>
+                        <div class="small mt-1">Continue only if you started this connection from that site or application.</div>
+                    </div>
+
+                    @if (Host.IsError)
+                    {
+                        <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
+                    }
+
+                    @if (request.Organizations.Count == 0)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            Your account is not assigned to an organization, so it cannot connect an application.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="form-floating mb-3">
+                            <select id="ConsentOrganization" class="form-select" @bind="organizationId" disabled="@(request.Organizations.Count == 1)">
+                                @foreach (var org in request.Organizations)
+                                {
+                                    <option value="@org.Id">@org.Name@(org.IsPrimary ? " (primary)" : "")</option>
+                                }
+                            </select>
+                            <label for="ConsentOrganization">Organization</label>
+                        </div>
+                    }
+
+                    <p class="small mb-1">If you approve, this application can:</p>
+                    <ul class="small mb-3">
+                        <li>act as you, with your permissions, in the organization above — read and change what you can;</li>
+                        <li>keep that access until you disconnect it under <strong>Access Tokens → Connected apps</strong>.</li>
+                    </ul>
+
+                    <div class="d-flex gap-2 justify-content-end">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="DenyAsync" disabled="@Host.InProgress">Deny</button>
+                        <button type="button" class="btn btn-primary" @onclick="ApproveAsync"
+                                disabled="@(Host.InProgress || string.IsNullOrEmpty(organizationId))">Approve</button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private IServiceExecutionHost Host { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "request")] private string? RequestId { get; set; }
+
+    private OAuthConsentItem? request;
+    private string? organizationId;
+    private bool leaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrEmpty(RequestId))
+        {
+            return;
+        }
+
+        await Host.ServiceReadAsync(
+            async () => await Consent.GetConsentAsync(RequestId),
+            result =>
+            {
+                request = result;
+                organizationId = (result.Organizations.FirstOrDefault(o => o.IsPrimary) ?? result.Organizations.FirstOrDefault())?.Id;
+            });
+    }
+
+    private Task ApproveAsync() =>
+        AnswerAsync(() => Consent.ApproveAsync(RequestId!, new OAuthConsentApproval { OrganizationId = organizationId! }));
+
+    private Task DenyAsync() => AnswerAsync(() => Consent.DenyAsync(RequestId!));
+
+    private async Task AnswerAsync(Func<Task<ServiceActionResult<OAuthConsentResult>>> answer)
+    {
+        OAuthConsentResult? result = null;
+        await Host.ServiceSubmitAsync(async () => await answer(), r => result = r);
+        if (!Host.IsError && result != null)
+        {
+            // Leaves the app: the client's redirect URI is another site (or a localhost listener).
+            leaving = true;
+            Navigation.NavigateTo(result.RedirectUrl, forceLoad: true);
+        }
+    }
+}

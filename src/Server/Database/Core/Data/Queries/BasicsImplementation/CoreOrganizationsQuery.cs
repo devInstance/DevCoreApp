@@ -92,13 +92,19 @@ public class CoreOrganizationsQuery : CoreDatabaseObjectQuery<Organization, Core
 
     public IOrganizationsQuery Search(string search)
     {
-        // Case-insensitive: both sides lower-cased, which every provider (and InMemory) translates.
-        var term = search.ToLowerInvariant();
-        currentQuery = from o in currentQuery
-                       where o.Name.ToLower().Contains(term) ||
-                                o.Code.ToLower().Contains(term) ||
-                                o.Path.ToLower().Contains(term)
-                       select o;
+        // Every word must match some column. Both sides are lower-cased, which every provider translates.
+        foreach (var term in SearchTokens.Split(search))
+        {
+            currentQuery = from o in currentQuery
+                           where o.Name.ToLower().Contains(term) ||
+                                 o.Code.ToLower().Contains(term) ||
+                                 o.Path.ToLower().Contains(term) ||
+                                 (o.Location != null && o.Location.ToLower().Contains(term)) ||
+                                 (o.ContactPerson != null && o.ContactPerson.ToLower().Contains(term)) ||
+                                 (o.ContactEmail != null && o.ContactEmail.ToLower().Contains(term))
+                           select o;
+        }
+
         return this;
     }
 
@@ -204,6 +210,26 @@ public class CoreOrganizationsQuery : CoreDatabaseObjectQuery<Organization, Core
                                 select o);
             }
             SortedBy = "SortOrder";
+        }
+        else if (string.Compare(column, "Location", true) == 0)
+        {
+            currentQuery = isAsc ? currentQuery.OrderBy(o => o.Location) : currentQuery.OrderByDescending(o => o.Location);
+            SortedBy = "Location";
+        }
+        else if (string.Compare(column, "ContactPerson", true) == 0)
+        {
+            currentQuery = isAsc ? currentQuery.OrderBy(o => o.ContactPerson) : currentQuery.OrderByDescending(o => o.ContactPerson);
+            SortedBy = "ContactPerson";
+        }
+        else if (string.Compare(column, "ContactEmail", true) == 0)
+        {
+            currentQuery = isAsc ? currentQuery.OrderBy(o => o.ContactEmail) : currentQuery.OrderByDescending(o => o.ContactEmail);
+            SortedBy = "ContactEmail";
+        }
+        else if (string.Compare(column, "ContactPhone", true) == 0)
+        {
+            currentQuery = isAsc ? currentQuery.OrderBy(o => o.ContactPhone) : currentQuery.OrderByDescending(o => o.ContactPhone);
+            SortedBy = "ContactPhone";
         }
         else
         {

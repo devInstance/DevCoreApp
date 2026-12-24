@@ -23,7 +23,7 @@ Handlers are registered via DI. The service discovers them from `IEnumerable<IIm
 | Class | Purpose |
 |-------|---------|
 | `ImportExportEnums` | `ImportFileFormat`, `ExportFileFormat`, `ImportSessionStatus`, `ImportRowStatus` |
-| `ImportFieldDescriptor` | Handler field metadata: `Field`, `Label`, `IsRequired`, `DataType`, `Description` |
+| `ImportFieldDescriptor` | Handler field metadata: `Field`, `Label`, `IsRequired`, `DataType`, `Description`, `Aliases` (other column names that map to the field automatically) |
 | `ExportFieldDescriptor` | Export field metadata: `Field`, `Label`, `IsDefault` |
 | `ImportColumnMappingItem` | User's column mapping: `SourceColumnIndex`, `SourceColumnName`, `TargetField` |
 | `ImportRowPreviewItem` | Row validation result: `RowNumber`, `Status`, `Values` (dict), `Errors` (list) |

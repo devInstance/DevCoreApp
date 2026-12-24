@@ -3,17 +3,20 @@ using DevInstance.BlazorToolkit.Services;
 using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Appearance;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
+using DevInstance.DevCoreApp.Server.Services.Core.FeatureFlags;
 using DevInstance.DevCoreApp.Server.Services.Core.Notifications;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
+using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags;
 using DevInstance.DevCoreApp.Shared.Model.Core.UserAdmin;
 using DevInstance.LogScope;
 using DevInstance.WebServiceToolkit.Exceptions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace DevInstance.DevCoreApp.Server.Services.Core.UserAdmin;
 
 /// <summary>
-/// Composes the current user's profile, roles, effective permissions and theme. Roles and
+/// Composes the current user's profile, roles, effective permissions, enabled feature flags and theme. Roles and
 /// permissions come from the request's <see cref="ClaimsPrincipal"/> (JWT role claims and the
 /// Permission claims added by PermissionClaimsTransformation), so this reads no extra tables.
 /// Dual-annotated: it has no data of its own to fake, so mock mode uses it as-is.
@@ -26,19 +29,25 @@ public class CurrentUserService : ICurrentUserService
     private readonly IPermissionService permissionService;
     private readonly IThemeService themeService;
     private readonly NotificationSettings notificationSettings;
+    private readonly IFeatureFlagService featureFlags;
+    private readonly IConfiguration configuration;
     private readonly IScopeLog log;
 
     public CurrentUserService(IScopeManager logManager,
                               IAuthorizationContext authorizationContext,
                               IPermissionService permissionService,
                               IThemeService themeService,
-                              IOptions<NotificationSettings> notificationSettings)
+                              IOptions<NotificationSettings> notificationSettings,
+                              IFeatureFlagService featureFlags,
+                              IConfiguration configuration)
     {
         log = logManager.CreateLogger(this);
         this.authorizationContext = authorizationContext;
         this.permissionService = permissionService;
         this.themeService = themeService;
         this.notificationSettings = notificationSettings.Value;
+        this.featureFlags = featureFlags;
+        this.configuration = configuration;
     }
 
     public async Task<ServiceActionResult<CurrentUserItem>> GetAsync()
@@ -59,11 +68,16 @@ public class CurrentUserService : ICurrentUserService
 
         var theme = (await themeService.GetUserThemeAsync()).Result;
 
+        var features = (await featureFlags.GetEnabledFlagsAsync()).Where(f => f != FeatureClaims.Mcp).ToList();
+        if (configuration.GetValue<bool>("Mcp:Enabled"))
+            features.Add(FeatureClaims.Mcp);
+
         return ServiceActionResult<CurrentUserItem>.OK(new CurrentUserItem
         {
             Profile = profile.ToView(),
             Roles = roles,
             Permissions = permissions,
+            Features = features.ToArray(),
             Theme = theme,
             RealTimeNotifications = notificationSettings.RealTime
         });

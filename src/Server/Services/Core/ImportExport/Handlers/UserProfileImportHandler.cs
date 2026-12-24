@@ -28,11 +28,11 @@ public class UserProfileImportHandler : IImportHandler<UserProfileItem>
     {
         return new List<ImportFieldDescriptor>
         {
-            new() { Field = "Email", Label = "Email", IsRequired = true, DataType = "email", Description = "User email address" },
-            new() { Field = "FirstName", Label = "First Name", IsRequired = true, DataType = "string" },
+            new() { Field = "Email", Label = "Email", IsRequired = true, DataType = "email", Description = "User email address", Aliases = ["E-mail", "Email Address"] },
+            new() { Field = "FirstName", Label = "First Name", IsRequired = true, DataType = "string", Aliases = ["Given Name"] },
             new() { Field = "MiddleName", Label = "Middle Name", IsRequired = false, DataType = "string" },
-            new() { Field = "LastName", Label = "Last Name", IsRequired = true, DataType = "string" },
-            new() { Field = "PhoneNumber", Label = "Phone Number", IsRequired = false, DataType = "phone" },
+            new() { Field = "LastName", Label = "Last Name", IsRequired = true, DataType = "string", Aliases = ["Surname", "Family Name"] },
+            new() { Field = "PhoneNumber", Label = "Phone Number", IsRequired = false, DataType = "phone", Aliases = ["Phone", "Mobile"] },
             new() { Field = "Role", Label = "Role", IsRequired = true, DataType = "string", Description = "Admin, Manager, Employee, or Client" }
         };
     }
@@ -58,7 +58,7 @@ public class UserProfileImportHandler : IImportHandler<UserProfileItem>
         if (string.IsNullOrWhiteSpace(lastName))
             validation.Errors.Add("Last Name is required.");
 
-        if (!string.IsNullOrWhiteSpace(phone) && !Regex.IsMatch(phone, @"^[\d\s\+\-\(\)]+$"))
+        if (!string.IsNullOrWhiteSpace(phone) && !Regex.IsMatch(phone, @"^[\d\s\+\-\(\)\.]+$"))
             validation.Errors.Add("Phone number format is invalid.");
 
         if (string.IsNullOrWhiteSpace(role))

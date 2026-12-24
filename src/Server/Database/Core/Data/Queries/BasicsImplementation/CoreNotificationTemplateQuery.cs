@@ -52,13 +52,16 @@ public class CoreNotificationTemplateQuery : CoreDatabaseObjectQuery<Notificatio
 
     public INotificationTemplateQuery Search(string search)
     {
-        // Case-insensitive: both sides lower-cased, which every provider (and InMemory) translates.
-        var term = search.ToLowerInvariant();
-        currentQuery = from nt in currentQuery
-                       where nt.Name.ToLower().Contains(term) ||
-                             nt.TitleTemplate.ToLower().Contains(term) ||
-                             nt.Category.ToLower().Contains(term)
-                       select nt;
+        // Every word must match some column. Both sides are lower-cased, which every provider translates.
+        foreach (var term in SearchTokens.Split(search))
+        {
+            currentQuery = from nt in currentQuery
+                           where nt.Name.ToLower().Contains(term) ||
+                                 nt.TitleTemplate.ToLower().Contains(term) ||
+                                 nt.Category.ToLower().Contains(term)
+                           select nt;
+        }
+
         return this;
     }
 

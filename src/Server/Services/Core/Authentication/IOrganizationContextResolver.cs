@@ -25,12 +25,3 @@ public interface IOrganizationContextResolver
     /// </summary>
     void InvalidateCache(Guid userId);
 }
-
-/// <summary>
-/// Result of resolving a user's organization context.
-/// </summary>
-public class OrganizationContextResult
-{
-    public Guid? PrimaryOrganizationId { get; init; }
-    public HashSet<Guid> VisibleOrganizationIds { get; init; } = new();
-}

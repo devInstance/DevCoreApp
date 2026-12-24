@@ -52,12 +52,15 @@ public class CoreWebhookSubscriptionQuery : CoreDatabaseObjectQuery<WebhookSubsc
 
     public IWebhookSubscriptionQuery Search(string search)
     {
-        // Case-insensitive: both sides lower-cased, which every provider (and InMemory) translates.
-        var term = search.ToLowerInvariant();
-        currentQuery = from ws in currentQuery
-                       where ws.EventType.ToLower().Contains(term) ||
-                             ws.Url.ToLower().Contains(term)
-                       select ws;
+        // Every word must match some column. Both sides are lower-cased, which every provider translates.
+        foreach (var term in SearchTokens.Split(search))
+        {
+            currentQuery = from ws in currentQuery
+                           where ws.EventType.ToLower().Contains(term) ||
+                                 ws.Url.ToLower().Contains(term)
+                           select ws;
+        }
+
         return this;
     }
 

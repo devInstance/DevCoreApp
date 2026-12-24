@@ -269,7 +269,7 @@ clamped to `MaxRetryDelaySeconds`.
 |---|---|
 | `SendEmail` | `1` |
 | `DeliverWebhook` | `5` |
-| other types | `3` |
+| other types | `3`, or `BackgroundRequestItem.MaxRetries` |
 
 The email path is intentionally conservative to reduce duplicate-send risk.
 
@@ -341,8 +341,24 @@ To add a new background task:
 2. create a handler implementing `IBackgroundTaskHandler`
 3. give the handler a unique `TaskType`
 4. register the handler in DI in `Program.cs`
-5. update the request-type mapping in `BackgroundWorker` if you want a typed `BackgroundRequestType`
-6. submit the request through `IBackgroundWorker`
+5. submit the request through `IBackgroundWorker` with `BackgroundRequestType.Custom`
+
+```csharp
+await worker.SubmitAsync(new BackgroundRequestItem
+{
+    RequestType = BackgroundRequestType.Custom,
+    TaskType = "Invoices.SendReminders",            // the handler's TaskType
+    Content = new SendRemindersRequest { InvoiceId = invoice.PublicId },
+    ResultReference = $"Invoice:{invoice.PublicId}", // optional
+    MaxRetries = 5,                                  // optional
+    OrganizationId = OperationContext.PrimaryOrganizationId
+});
+```
+
+A product registers its handler in an `IAppModule` ([ExtensionPoints.md](ExtensionPoints.md)), not in `Program.cs`.
+
+Each run gets its own DI scope, and its `IOperationContext` is the task's organization. Queries in the handler see only that
+organization, and new rows belong to it.
 
 ## Admin UI
 
