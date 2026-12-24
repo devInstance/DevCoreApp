@@ -1,0 +1,203 @@
+# Release: build the app image, push it to ECR and deploy it to the EC2 server.
+#
+# Triggered by pushing a version tag:   git tag v0.1.1 && git push origin v0.1.1
+# Branch pushes (master included) do NOT trigger it; azure-pipelines-ci.yml covers those.
+#
+# The tag is the image tag (ECR tags are immutable) and the server's TAG in /opt/devcoreapp/.env.
+# Rollback = run this pipeline on the previous tag (Run pipeline → Branch/tag → Tags → v0.1.0):
+# the image already exists, so the build is skipped and that version is deployed again.
+#
+# Setup (once): docs/ReleasePipeline.md — variable group `devcoreapp-release`, environment
+# `devcoreapp-production`, the CI IAM user from deploy/terraform/ci.tf.
+trigger:
+  branches:
+    exclude:
+      - '*'
+  tags:
+    include:
+      - 'v*'
+
+pr: none
+
+# Shows in Azure DevOps as e.g. "v0.1.1 (20261130.1)"
+name: '$(Build.SourceBranchName) ($(Date:yyyyMMdd).$(Rev:r))'
+
+variables:
+- group: devcoreapp-release
+# For a tag push Build.SourceBranchName is the tag itself (e.g. "v0.1.1").
+- name: releaseVersion
+  value: '$(Build.SourceBranchName)'
+- name: appRepository
+  value: 'devcoreapp/app'
+
+stages:
+- stage: Build
+  displayName: 'Build and push image'
+  jobs:
+  - job: Image
+    displayName: 'App image (linux/arm64) → ECR'
+    # Microsoft-hosted: Docker, buildx, the AWS CLI and jq are preinstalled. The build must run on
+    # linux/amd64 (DartSassBuilder has no arm64 native); the Dockerfile cross-publishes for arm64.
+    pool:
+      vmImage: ubuntu-latest
+    timeoutInMinutes: 45
+    steps:
+    - checkout: self
+      clean: true
+      fetchDepth: 1
+
+    - bash: |
+        set -euo pipefail
+        if [[ "$(Build.SourceBranch)" != refs/tags/v* ]]; then
+          echo "##vso[task.logissue type=error]Run this pipeline on a v* tag, not $(Build.SourceBranch)."
+          exit 1
+        fi
+        [[ "$VERSION" =~ ^v[0-9A-Za-z._-]+$ ]] || { echo "##vso[task.logissue type=error]Bad version tag: $VERSION"; exit 1; }
+        echo "Releasing $VERSION ($(Build.SourceVersion))"
+      displayName: 'Check the tag'
+      env:
+        VERSION: $(releaseVersion)
+
+    - bash: |
+        set -euo pipefail
+        image="$ECR_REGISTRY/$REPOSITORY:$VERSION"
+
+        # Tags are immutable: a re-run (or a rollback to an older tag) deploys the existing image.
+        if out="$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$VERSION" 2>&1)"; then
+          echo "##vso[task.logissue type=warning]$image is already in ECR: skipping the build, deploying that image."
+          exit 0
+        elif ! grep -q ImageNotFoundException <<< "$out"; then
+          echo "$out"; exit 1
+        fi
+
+        aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+        # arm64 emulation for the final stage's one RUN step (the SDK stage runs natively).
+        docker run --privileged --rm tonistiigi/binfmt --install arm64
+        docker buildx create --name devcoreapp --driver docker-container --use
+
+        docker buildx build \
+          --platform linux/arm64 \
+          --label "org.opencontainers.image.version=$VERSION" \
+          --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
+          --tag "$image" \
+          --push \
+          .
+      displayName: 'Build and push $(appRepository):$(releaseVersion)'
+      env:
+        VERSION: $(releaseVersion)
+        REPOSITORY: $(appRepository)
+        ECR_REGISTRY: $(ECR_REGISTRY)
+        AWS_REGION: $(AWS_REGION)
+        AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+        AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+
+    # The server's compose file, Caddyfile, backup scripts and deploy.sh, as of this tag. The deploy
+    # unpacks it into /opt/devcoreapp (leaving .env alone). deploy/.gitattributes keeps LF endings.
+    - bash: |
+        set -euo pipefail
+        bundle="$(Build.ArtifactStagingDirectory)/devcoreapp-deploy-$VERSION.tgz"
+        git archive --format=tar.gz -o "$bundle" HEAD:deploy
+        aws s3 cp "$bundle" "s3://$BACKUPS_BUCKET/deploy/devcoreapp-deploy-$VERSION.tgz" --only-show-errors
+        echo "Uploaded s3://$BACKUPS_BUCKET/deploy/devcoreapp-deploy-$VERSION.tgz"
+      displayName: 'Upload the deploy bundle'
+      env:
+        VERSION: $(releaseVersion)
+        BACKUPS_BUCKET: $(BACKUPS_BUCKET)
+        AWS_REGION: $(AWS_REGION)
+        AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+        AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+
+- stage: Deploy
+  displayName: 'Deploy to EC2'
+  dependsOn: Build
+  jobs:
+  # An approval check can be added to the environment in the Azure DevOps UI without changing this file.
+  - deployment: Production
+    displayName: 'Deploy $(releaseVersion)'
+    pool:
+      vmImage: ubuntu-latest
+    environment: devcoreapp-production
+    timeoutInMinutes: 30
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: none
+
+          # SSM Run Command, no SSH: unpack the bundle, then deploy.sh does dump → TAG → up → health.
+          - bash: |
+              set -euo pipefail
+              bundle="s3://$BACKUPS_BUCKET/deploy/devcoreapp-deploy-$VERSION.tgz"
+
+              # AWS-RunShellScript runs this with sh as root; the snap-installed CLI is in /snap/bin.
+              script="$(cat <<EOF
+              set -e
+              export PATH="\$PATH:/snap/bin"
+              aws s3 cp "$bundle" /tmp/devcoreapp-deploy.tgz --region "$AWS_REGION" --only-show-errors
+              tar -xzf /tmp/devcoreapp-deploy.tgz -C /opt/devcoreapp
+              rm -f /tmp/devcoreapp-deploy.tgz
+              bash /opt/devcoreapp/deploy.sh "$VERSION"
+              EOF
+              )"
+              jq -n --arg s "$script" '{commands: ($s | split("\n") | map(sub("^\\s+"; ""))), executionTimeout: ["1500"]}' > ssm-params.json
+
+              command_id="$(aws ssm send-command \
+                --instance-ids "$INSTANCE_ID" \
+                --document-name AWS-RunShellScript \
+                --comment "DevCoreApp release $VERSION" \
+                --parameters file://ssm-params.json \
+                --timeout-seconds 120 \
+                --query Command.CommandId --output text)"
+              echo "SSM command $command_id on $INSTANCE_ID"
+
+              status=Pending
+              for _ in $(seq 1 150); do
+                sleep 10
+                status="$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+                  --query Status --output text 2>/dev/null || echo Pending)"
+                case "$status" in
+                  Pending|InProgress|Delayed) ;;
+                  *) break ;;
+                esac
+              done
+
+              echo "----- server output -----"
+              aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+                --query StandardOutputContent --output text || true
+              echo "----- server errors -----"
+              aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+                --query StandardErrorContent --output text || true
+
+              if [[ "$status" != Success ]]; then
+                echo "##vso[task.logissue type=error]Deploy on the server ended as '$status'. The output above has the rollback command."
+                exit 1
+              fi
+            displayName: 'Deploy over SSM'
+            env:
+              VERSION: $(releaseVersion)
+              INSTANCE_ID: $(INSTANCE_ID)
+              BACKUPS_BUCKET: $(BACKUPS_BUCKET)
+              AWS_REGION: $(AWS_REGION)
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+
+          # From outside, through Caddy and TLS: liveness, then readiness (database reachable).
+          - bash: |
+              set -euo pipefail
+              base="https://$APP_DOMAIN"
+              for i in $(seq 1 24); do
+                if curl -fsS --max-time 10 "$base/health" > /dev/null; then break; fi
+                [[ $i == 24 ]] && { echo "##vso[task.logissue type=error]$base/health did not answer 200"; exit 1; }
+                sleep 5
+              done
+              echo "$base/health: 200"
+              curl -fsS --max-time 10 -H "X-Health-Key: $HEALTH_READY_SECRET" "$base/health/ready" > /dev/null \
+                || { echo "##vso[task.logissue type=error]$base/health/ready failed"; exit 1; }
+              echo "$base/health/ready: 200"
+              echo "DevCoreApp $VERSION is live at $base"
+            displayName: 'Smoke test'
+            env:
+              VERSION: $(releaseVersion)
+              APP_DOMAIN: $(APP_DOMAIN)
+              HEALTH_READY_SECRET: $(HEALTH_READY_SECRET)

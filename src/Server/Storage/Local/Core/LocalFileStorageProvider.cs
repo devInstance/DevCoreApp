@@ -28,6 +28,8 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local.Core
             }
         }
 
+        public string Name => "Local";
+
         public async Task<FileUploadResult> UploadAsync(Stream stream, string fileName, string contentType, CancellationToken ct = default)
         {
             try

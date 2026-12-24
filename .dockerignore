@@ -1,0 +1,18 @@
+# Keep the build context small and free of local state and secrets.
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/*.user
+**/App_Data/
+**/wwwroot/file-storage/
+.git/
+.github/
+.claude/
+deploy/.env
+deploy/*.env
+**/.env
+**/appsettings.*.local.json

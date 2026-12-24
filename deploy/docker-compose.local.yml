@@ -1,0 +1,78 @@
+# Local trial of the production stack — no AWS, no domain:
+#
+#   cd deploy
+#   cp .env.local.example .env.local
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file .env.local up -d --build
+#   open http://localhost:18000  (straight to the app; Caddy: https://localhost:18443, own CA)
+#
+# Differences from production:
+# - images are built from this checkout for your machine's architecture;
+# - SeaweedFS stands in for S3 (files bucket + WAL-G/dump prefixes), with static keys
+#   (the AWS SDKs need some credentials; SeaweedFS without an identity config accepts any);
+# - the app port is published for direct access; host ports are 18000/18080/18443, not 8080/80/443.
+# MinIO no longer publishes images on Docker Hub; any S3-compatible store works the same way.
+
+services:
+  s3:
+    image: chrislusf/seaweedfs:4.50
+    command: ["server", "-s3", "-dir=/data", "-master.volumeSizeLimitMB=256"]
+    volumes:
+      - s3data:/data
+
+  # Creates the two buckets once SeaweedFS answers (retrying while it starts), then exits.
+  s3-init:
+    image: amazon/aws-cli:2.31.0
+    environment:
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        for i in $$(seq 1 60); do
+          aws --endpoint-url http://s3:8333 s3 ls >/dev/null 2>&1 && break; sleep 2;
+        done;
+        for b in devcoreapp-local-files devcoreapp-local-backups; do
+          aws --endpoint-url http://s3:8333 s3 ls s3://$$b >/dev/null 2>&1 ||
+            aws --endpoint-url http://s3:8333 s3 mb s3://$$b || exit 1;
+        done
+    depends_on:
+      - s3
+
+  # Host ports differ from production so the trial runs next to IIS/HTTP.sys or a dev server
+  # (Windows often holds 80 and 8080). Override in .env.local.
+  caddy:
+    ports: !override
+      - "${LOCAL_HTTP_PORT:-18080}:80"
+      - "${LOCAL_HTTPS_PORT:-18443}:443"
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: devcoreapp/app:local
+    ports:
+      - "${LOCAL_APP_PORT:-18000}:8080"
+    environment:
+      StorageConfiguration__ServiceUrl: http://s3:8333
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local-secret
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+
+  postgres:
+    build:
+      context: ./postgres
+    image: devcoreapp/postgres-walg:local
+    environment:
+      AWS_ENDPOINT: http://s3:8333
+      AWS_S3_FORCE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local-secret
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+
+volumes:
+  s3data:

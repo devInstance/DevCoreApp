@@ -89,15 +89,10 @@ To apply a migration to the local development database, use:
 dotnet ef database update
 ```
 
-Production deployment can be done by running a script. The production script is usually stored in the deployment/sql/<provider> folder and should have the full name of the migration. Generate the script with:
+In production the app applies pending migrations itself at startup. To review the SQL first, generate a script from the repository root:
 
 ```
-dotnet ef migrations script --project ..\Database\<provider> > ..\..\..\deployment\sql\<provider>\<migration>.sql
-```
-
-**Example:**
-```
-dotnet ef migrations script --project ..\Database\Postgres > ..\..\..\deployment\sql\postgres\20210728041133_CreateIdentitySchema.sql
+dotnet ef migrations script --idempotent --project src/Server/Database/Postgres --startup-project src/Server/Api --context PostgresApplicationDbContext -o migrations.sql
 ```
 
 If you encounter the "Command dotnet ef not found" error, please install the EF tool:

@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+domain      = "app.example.com" # the host name users open; DNS A record -> elastic_ip output
+alert_email = "ops@example.com" # budget alerts
+
+# Defaults, change only if needed:
+# project          = "devcoreapp"
+# environment      = "prod"
+# region           = "us-east-1"
+# instance_type    = "t4g.medium"
+# root_volume_gb   = 40
+# budget_limit_usd = 50   # whole account, see budget.tf

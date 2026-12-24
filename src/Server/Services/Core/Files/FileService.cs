@@ -101,7 +101,7 @@ public class FileService : BaseService, IFileService
         fileRecord.FileName = Path.GetFileName(uploadResult.StoragePath!);
         fileRecord.ContentType = contentType;
         fileRecord.SizeBytes = uploadResult.SizeBytes;
-        fileRecord.StorageProvider = "Local"; // from config/provider
+        fileRecord.StorageProvider = StorageProvider.Name;
         fileRecord.StoragePath = uploadResult.StoragePath!;
         fileRecord.EntityType = entityType;
         fileRecord.EntityId = entityId;

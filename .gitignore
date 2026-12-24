@@ -242,3 +242,20 @@ opencv
 src/$Recycle.Bin
 
 .dotnet
+
+# Deployment secrets (deploy/.env.example and .env.local.example are the committed templates)
+deploy/.env
+deploy/.env.local
+
+# deploy/backup holds the backup scripts (not a Visual Studio upgrade backup folder; see Backup*/ above)
+!deploy/backup/
+
+# Terraform (deploy/terraform): local state, saved plans (they hold state) and per-user settings. The lock file is committed.
+deploy/terraform/.terraform/
+deploy/terraform/tfplan
+*.tfplan
+*.tfstate
+*.tfstate.*
+deploy/terraform/terraform.tfvars
+deploy/terraform/backend.hcl
+crash.log

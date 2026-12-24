@@ -2,9 +2,9 @@
 
 How to host a DevCoreApp-based product, what each model gives you, and how to run it afterwards.
 
-> **Status, 2026-12-24.** The scripts described here live in the forks, not yet in DevCoreApp: Linux in Tentrie (`Dockerfile`,
-> `deploy/`, `azure-pipelines-release.yml`), IIS in ThreadIQ and NoCrast (`ec2/`, `azure-pipelines-release.yml`). Bringing them
-> here is tasks D7 and D8 in [CoreSyncTasks.md](CoreSyncTasks.md). See [What DevCoreApp still lacks](#what-devcoreapp-still-lacks).
+The files: [`Dockerfile`](../Dockerfile), [`deploy/`](../deploy/RUNBOOK.md) and
+[`azure-pipelines-release.yml`](../azure-pipelines-release.yml) for Linux, [`deploy-iis/`](../deploy-iis/README.md) for Windows.
+A new product replaces the name first: see [Start a product](#start-a-product).
 
 ## Choose a model
 
@@ -22,16 +22,24 @@ How to host a DevCoreApp-based product, what each model gives you, and how to ru
 
 | | A. Linux | B. IIS |
 |---|---|---|
-| Release starts with | `v*` git tag | `v*` tag (ThreadIQ), manual run (NoCrast) |
+| Release starts with | `v*` git tag | `v*` git tag |
 | Server access for deploys | AWS SSM, no open admin port | WinRM over HTTPS, port 5986, with a password |
 | Data lost if the disk dies | About 1 minute | Up to a day |
 | Restore to a chosen moment | Yes, last ~29 days | No, only to a nightly dump |
-| Backup before each deploy | Yes | No |
-| Health check after deploy | Yes, container and public URL | No |
+| Backup before each deploy | Yes | Yes |
+| Health check after deploy | Yes, container and public URL | Yes, public URL |
 | Rollback | Redeploy the previous image | Rebuild and redeploy an older version |
 | Uploaded files | S3, versioned | Server disk |
 | Server setup | Terraform and a runbook | By hand |
 | Rough AWS cost | $35–40 a month (Tentrie's estimate) | Not documented |
+
+## Start a product
+
+1. Replace `devcoreapp` with the product's short name and `DevCoreApp` with its name in `Dockerfile`, `deploy/`, `deploy-iis/`,
+   `azure-pipelines-release.yml` and `docs/ReleasePipeline.md`, and rename `deploy/backup/devcoreapp-backup.cron`.
+2. Keep the model you use and delete the other: `deploy-iis/` for a Linux product, or `Dockerfile`, `deploy/` and
+   `azure-pipelines-release.yml` for a Windows one. Both pipelines react to the same `v*` tags.
+3. For Linux, run the [local trial](#model-c-local-container-trial) once before creating a server.
 
 ## What every model shares
 
@@ -80,6 +88,7 @@ Pass them as environment variables (`Section__Key`). Never commit real values.
 | `ReverseProxy__KnownNetworks__0` | Behind a proxy | The proxy's network. Without it, redirects loop and logs show the proxy's IP |
 | `EmailConfiguration__*` | For email | `Provider` is `MailKit` or `Ses`; see [AmazonSes.md](AmazonSes.md) |
 | `StorageConfiguration__BasePath` | Always | **Set an absolute path outside `wwwroot`** and outside the app folder, or a deploy can remove the files. Not used with `Provider` = `S3` |
+| `DataProtection__ApplicationName` | Rarely | Only for a product that already has protected data under another name. Changing it makes that data unreadable |
 | `HealthEndpoints__ReadySharedSecret` | For monitoring | Sent as the `X-Health-Key` header |
 | `Notifications__RealTime` | Optional | `false` if the host cannot hold WebSocket connections |
 
@@ -89,7 +98,7 @@ Pass them as environment variables (`Section__Key`). Never commit real values.
 |---|---|
 | Database | Everything |
 | Uploaded files | Attachments, unless they are in S3 |
-| Data-protection keys | Password-reset links stop working. In products that encrypt stored credentials with them, such as ThreadIQ, those credentials become unreadable |
+| Data-protection keys | They are in the database (`DataProtectionKeys`). Without them password-reset links stop working, and credentials that a product encrypts with them become unreadable |
 | Secrets and the backup encryption key | Users sign in again. **Encrypted backups cannot be opened** |
 
 Keep secrets in a password manager as well as on the server.
@@ -111,7 +120,7 @@ Internet ──443──► Caddy (TLS) ──8080──► App ──► Postgr
 One EC2 server runs three containers. Only Caddy accepts traffic from the internet. S3 and image access come from the server's
 IAM role, so no AWS keys are stored on it.
 
-| Part | Setup in Tentrie |
+| Part | Setup |
 |---|---|
 | Server | `t4g.medium` (ARM), Ubuntu 24.04, 40 GB encrypted disk, daily disk snapshot kept 7 days |
 | Network | Ports 80 and 443 only. No SSH; shell access is through AWS Session Manager |
@@ -120,6 +129,8 @@ IAM role, so no AWS keys are stored on it.
 | Infrastructure | Terraform in `deploy/terraform`, state in S3 |
 
 ### Set up a server
+
+Details: [Terraform](../deploy/terraform/README.md), [runbook](../deploy/RUNBOOK.md), [release pipeline](ReleasePipeline.md).
 
 1. In `deploy/terraform`, fill in `backend.hcl` and `terraform.tfvars`, then run `terraform init`, `plan` and `apply`.
 2. Add the DNS records from `terraform output dns_records`. Request SES production access early; it can take a day.
@@ -174,42 +185,37 @@ backup history. The runbook has the steps.
 
 ## Model B: Windows with IIS
 
-The app runs inside IIS on a Windows EC2 server. Postgres runs on the same machine.
+The app runs inside IIS on a Windows server. Postgres runs on the same machine. Server setup, pipeline variables and rollback
+commands are in [`deploy-iis/README.md`](../deploy-iis/README.md).
 
-### Set up a server
+Two settings matter most:
 
-1. Install IIS with the **WebSocket Protocol** feature, the **.NET 10 Hosting Bundle** and PostgreSQL.
-2. Create the site and an application pool with **No Managed Code**.
-3. **Keep the pool running:** Start Mode `AlwaysRunning`, Idle Time-out `0`, Preload Enabled `true`. Background jobs run inside
-   the app. If IIS puts it to sleep, email, webhooks and sync wait for the next visitor.
-4. Create folders for uploads and data-protection keys **outside the site folder**, because each deploy empties it. Give the pool
-   identity write access.
-5. Enable WinRM over HTTPS on port 5986, reachable only from the build agent.
-6. Bind the TLS certificate and make sure it renews.
-7. Schedule a daily `pg_dump`, plus a job that copies it to another machine.
+- **Keep the pool running:** Start Mode `AlwaysRunning`, Idle Time-out `0`, Preload Enabled `true`. Background jobs run inside
+  the app. If IIS puts it to sleep, email, webhooks and sync wait for the next visitor.
+- **Keep uploads outside the site folder.** Each deploy empties it. The script refuses a storage path inside it.
 
-The app user must own the database tables, or startup fails with `42501: must be owner of table`. NoCrast's
-`deployment/db/grant-app-ownership.sql` fixes that.
+The app user must own the database tables, or startup fails with `42501: must be owner of table`.
 
 ### Release
 
-The pipeline publishes the app, sends a zip over WinRM, stops the site, replaces the files, writes the secrets into
-`appsettings.json` and starts the site. Users see downtime while this runs.
-
-**Dump the database by hand before each release,** and check `/health` and `/health/ready` afterwards. The scripts do neither.
+Push a `v*` tag. The pipeline publishes the app and sends the package over WinRM. The script dumps the database, stops the site,
+replaces the files, writes the settings into `appsettings.json`, starts the site and waits for the health check. Users see
+downtime while this runs. A failed upload or dump stops the deploy before the site is touched.
 
 ### Roll back
 
-Deploy the previous version again. If a migration ran, restore your dump first. Everything entered since the dump is lost.
+Run the pipeline on the previous tag. If a migration ran, restore the dump from just before the deploy first. Everything entered
+since that dump is lost.
 
 ### Known weaknesses
 
-- The deploy scripts skip certificate checks when they send the administrator password. Restrict port 5986, or install a trusted
-  certificate and remove the skip options.
-- ThreadIQ's script continues with the placeholder JWT secret if none is given. NoCrast's stops, which is safer.
+- The scripts do not verify the server's WinRM certificate when they send the administrator password. Restrict port 5986 to the
+  agent, or install a trusted certificate and remove the skip options.
 - Restores have no script and no drill. Practise one on another machine.
-- NoCrast's backup script calls PostgreSQL 14, which stopped getting updates in November 2026. If the server still runs it, plan
-  an upgrade.
+- The scripts were merged from ThreadIQ and NoCrast and tested piece by piece, but this version has **not yet deployed to a real
+  server**. Try it on a test site first.
+- ThreadIQ and NoCrast still run their own older scripts, without the dump and the health check. NoCrast's backup calls
+  PostgreSQL 14, which stopped getting updates in November 2026.
 
 ## Model C: Local container trial
 
@@ -222,7 +228,8 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml --env-file .env
 ```
 
 Open `http://localhost:18000`. Use it to check a Dockerfile change, a migration, or the backup and restore scripts before a
-release. Add `down -v` to the same `docker compose` command to delete everything.
+release. Add `down -v` to the same `docker compose` command to delete everything. If the trial of another product runs on the
+same machine, change the ports and `COMPOSE_SUBNET` in `.env.local`.
 
 ## Model D: Development
 
@@ -237,7 +244,7 @@ More options are in the root `CLAUDE.md`, under "Build, Test, and Run Commands".
 
 | Host | What it would need |
 |---|---|
-| Azure App Service | A new pipeline (the workflow in `.github/` targets .NET 8 and is dead), Always On, WebSockets, and storage outside the app folder |
+| Azure App Service | A new pipeline Always On, WebSockets, and storage outside the app folder |
 | ECS or another container service | The model A image, an external database with its own backups, S3 storage, and one task at most, including during deploys |
 | Kubernetes | The same, plus a `Recreate` update strategy |
 | Several instances | A SignalR backplane, a shared cache, migrations as a separate step, and keys in the database |
@@ -315,12 +322,12 @@ Fill this in for each product.
 
 To go back, point DNS at the old server. Anything entered on the new one since the switch is lost.
 
-## What DevCoreApp still lacks
+## What has been tested
 
-A Release publish works today and includes both clients. Reverse proxy support, SkiaSharp for Linux, production logging and the
-SES provider are in place. Before a production deployment straight from DevCoreApp:
-
-| Gap | Effect | Task |
-|---|---|---|
-| Data-protection keys are not kept | Reset links break after a container deploy | D6 |
-| Deployment files are only in the forks | Copy them and change the product name | D7, D8 |
+| What | Result |
+|---|---|
+| Model A on a local machine (x64), 2026-12-24 | Passed: start, setup, upload to S3, base backup, dump, restore drill, point-in-time restore |
+| Model A on AWS from DevCoreApp | Not done. Tentrie runs the same files in production |
+| Terraform | `validate` passes. Not applied from DevCoreApp |
+| Model B scripts | Dump, settings and safety checks tested on Windows PowerShell 5.1. No deployment to a server |
+| Real Amazon SES and S3 | Not tested. S3 was tested against SeaweedFS |

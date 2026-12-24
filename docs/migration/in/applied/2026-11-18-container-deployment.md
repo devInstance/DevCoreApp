@@ -4,7 +4,7 @@ targets: [DevCoreApp]
 scope:
   - Dockerfile, .dockerignore, .gitattributes (repo root)
   - deploy/ (compose, Caddyfile, postgres image, backup scripts, RUNBOOK.md, env templates)
-status: pending
+status: applied
 related:
   - Tentrie #1316 Containers and backups (feature/1315-linux-support)
   - 2026-11-18-hosted-publish-index-html.md (needed first: the app does not publish without it)

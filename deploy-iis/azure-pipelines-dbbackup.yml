@@ -1,0 +1,29 @@
+# Moves the server's nightly database dumps to this agent's machine (copy-db-back.ps1).
+# Uses the variable group of azure-pipelines-release.yml.
+trigger: none
+pr: none
+
+schedules:
+  - cron: "0 6 * * *"  # 06:00 UTC: after the server's own dump task, never during it
+    displayName: Daily run at 6AM UTC
+    branches:
+      include:
+        - master
+    always: true  # run even if nothing changed
+
+pool: default
+
+variables:
+- group: devcoreapp-iis
+
+steps:
+- task: PowerShell@2
+  displayName: 'Copy database dumps'
+  inputs:
+    filePath: 'deploy-iis/copy-db-back.ps1'
+    arguments: >
+      -ServerName '$(ServerName)'
+      -Username '$(ServerUser)'
+      -Password '$(ServerPassword)'
+      -DbName '$(DbName)'
+    pwsh: false

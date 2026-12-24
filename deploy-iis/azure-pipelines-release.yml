@@ -1,0 +1,96 @@
+# Release to IIS: build the package and deploy it to a Windows server over WinRM.
+# Setup: deploy-iis/README.md. Triggered by a version tag:  git tag v0.1.1 && git push origin v0.1.1
+# Products on Linux use /azure-pipelines-release.yml instead. Both react to the same tags, so create
+# only one of them in Azure DevOps.
+trigger:
+  branches:
+    exclude:
+      - '*'
+  tags:
+    include:
+      - 'v*'
+
+pr: none
+
+name: '$(Build.SourceBranchName) ($(Date:yyyyMMdd).$(Rev:r))'
+
+pool: default
+
+variables:
+- group: devcoreapp-iis
+- name: releaseVersion
+  value: '$(Build.SourceBranchName)'
+
+stages:
+- stage: Build
+  displayName: 'Build and publish'
+  jobs:
+  - job: Build
+    steps:
+    - checkout: self
+      clean: true
+
+    - task: UseDotNet@2
+      inputs:
+        packageType: 'sdk'
+        version: '10.0.x'
+
+    # One isolated dotnet invocation does restore, build and publish: on a reused agent, state from
+    # earlier steps made the static web asset tasks see the clients' appsettings*.json twice.
+    - task: PowerShell@2
+      displayName: 'Publish the API host with both clients'
+      env:
+        MSBUILDDISABLENODEREUSE: '1'
+        DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER: '1'
+      inputs:
+        targetType: 'inline'
+        script: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish src/Server/Api/DevCoreApp.Server.Api.csproj --configuration Release --output "$(Build.ArtifactStagingDirectory)\publish\drop" -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - task: PowerShell@2
+      displayName: 'Compress the package'
+      inputs:
+        filePath: 'deploy-iis/compress-artifacts.ps1'
+        arguments: >
+          -SourcePath '$(Build.ArtifactStagingDirectory)\publish\drop'
+          -ZipPath '$(Build.ArtifactStagingDirectory)\publish\package.zip'
+        pwsh: false
+
+    - publish: $(Build.ArtifactStagingDirectory)\publish\package.zip
+      artifact: package
+
+- stage: Deploy
+  displayName: 'Deploy to IIS'
+  dependsOn: Build
+  jobs:
+  - job: Deploy
+    steps:
+    - checkout: self
+    - download: current
+      artifact: package
+    - task: PowerShell@2
+      displayName: 'Deploy $(releaseVersion)'
+      inputs:
+        filePath: 'deploy-iis/deploy-to-iis.ps1'
+        arguments: >
+          -AppName '$(AppName)'
+          -SourcePath '$(Pipeline.Workspace)\package\package.zip'
+          -DestinationPath '$(DestinationPath)'
+          -StoragePath '$(StoragePath)'
+          -BaseUrl '$(BaseUrl)'
+          -ServerName '$(ServerName)'
+          -Username '$(ServerUser)'
+          -Password '$(ServerPassword)'
+          -DbName '$(DbName)'
+          -DbUser '$(DbUser)'
+          -DbPassword '$(DbPassword)'
+          -DbPort $(DbPort)
+          -JwtSecret '$(JwtSecret)'
+          -HealthSecret '$(HealthSecret)'
+          -EmailProvider '$(EmailProvider)'
+          -AwsRegion '$(AwsRegion)'
+          -EmailFrom '$(EmailFrom)'
+          -Version '$(releaseVersion)'
+        pwsh: false

@@ -1,0 +1,50 @@
+#!/bin/bash
+# First-boot setup of the ${project} server (Terraform templatefile; runs once, as root).
+# Log: /var/log/${project}-user-data.log. Afterwards: RUNBOOK.md section 2.
+set -euxo pipefail
+exec > >(tee -a /var/log/${project}-user-data.log) 2>&1
+
+export DEBIAN_FRONTEND=noninteractive
+
+timedatectl set-timezone UTC
+
+apt-get update
+apt-get upgrade -y
+apt-get install -y ca-certificates curl unattended-upgrades amazon-ecr-credential-helper
+
+# Security updates install automatically (Ubuntu's default origins: -security).
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+
+# Docker Engine + compose plugin from Docker's repository.
+curl -fsSL https://get.docker.com | sh
+# dockerd runs with -H fd:// (socket activation): start docker.socket too, or a restart during
+# the install leaves docker.service failing with "no sockets found via socket activation".
+systemctl reset-failed docker || true
+systemctl enable --now docker.socket docker
+docker info --format 'docker {{.ServerVersion}} running'
+
+# Root pulls from ECR with the instance role, no docker login.
+mkdir -p /root/.docker
+cat > /root/.docker/config.json <<'EOF'
+{ "credsStore": "ecr-login" }
+EOF
+
+# AWS CLI v2 (deploy bundles come from S3; RUNBOOK.md section 2).
+snap install aws-cli --classic
+mkdir -p /root/.aws
+cat > /root/.aws/config <<'EOF'
+[default]
+region = ${region}
+EOF
+
+# The SSM agent ships with Ubuntu AMIs as a snap; make sure it runs, do not reinstall it.
+snap services amazon-ssm-agent || true
+systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service || true
+
+# Stack folder (compose files, .env, backup scripts).
+install -d -m 700 -o root -g root /opt/${project}
+
+echo "user-data finished"

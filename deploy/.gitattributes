@@ -1,0 +1,4 @@
+# Read by `git archive HEAD:deploy` (the deploy bundle), which does not see the root
+# .gitattributes: everything here runs on Linux and must keep LF line endings.
+* text=auto eol=lf
+

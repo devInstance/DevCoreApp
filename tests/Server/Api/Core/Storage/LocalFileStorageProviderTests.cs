@@ -23,6 +23,9 @@ public class LocalFileStorageProviderTests : FileStorageProviderContractTests, I
     }
 
     [Fact]
+    public void Name_IsStoredWithEachFile() => Assert.Equal("Local", CreateProvider().Name);
+
+    [Fact]
     public async Task StoredPath_ResolvesInsideTheRoot()
     {
         var provider = CreateProvider();

@@ -27,6 +27,8 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.S3.Core
             _options = options;
         }
 
+        public string Name => "S3";
+
         public async Task<FileUploadResult> UploadAsync(Stream stream, string fileName, string contentType, CancellationToken ct = default)
         {
             try

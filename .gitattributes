@@ -1,0 +1,8 @@
+# Files that run on Linux (containers, the EC2 host) must keep LF line endings even when
+# checked out on Windows with core.autocrlf=true; a CRLF shebang line fails with
+# "/usr/bin/env: 'bash\r': No such file or directory".
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+Caddyfile       text eol=lf
+deploy/**       text eol=lf
+.dockerignore   text eol=lf

@@ -1,5 +1,6 @@
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
 using DevInstance.DevCoreApp.Server.Database.Core.Models.Base;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -80,6 +81,10 @@ public class AuditInterceptor : SaveChangesInterceptor
         foreach (var entry in db.ChangeTracker.Entries())
         {
             if (entry.Entity is AuditLog)
+                continue;
+
+            // Data-protection keys hold private key material; copying them into AuditLogs would leak them.
+            if (entry.Entity is DataProtectionKey)
                 continue;
 
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))

@@ -1,0 +1,13 @@
+# DevCoreApp backup jobs. Install: sudo cp devcoreapp-backup.cron /etc/cron.d/devcoreapp-backup
+# (root-owned, mode 644, no extension). Times are UTC on the server (Ubuntu default).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# WAL archiving health — pings healthchecks.io while healthy.
+*/5 * * * * root /opt/devcoreapp/backup/check-wal.sh >> /var/log/devcoreapp-backup.log 2>&1
+
+# Full base backup (start of every point-in-time restore).
+0 2 * * * root /opt/devcoreapp/backup/base-backup.sh >> /var/log/devcoreapp-backup.log 2>&1
+
+# Logical dump (independent second copy).
+0 3 * * * root /opt/devcoreapp/backup/dump.sh >> /var/log/devcoreapp-backup.log 2>&1

@@ -6,6 +6,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Models.Files;
 using DevInstance.DevCoreApp.Server.Database.Core.Models.ImportExport;
 using DevInstance.DevCoreApp.Server.Database.Core.Models.Notifications;
 using DevInstance.DevCoreApp.Server.Database.Core.Models.Webhooks;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ using System.Linq;
 
 namespace DevInstance.DevCoreApp.Server.Database.Core;
 
-public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>
+public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>, IDataProtectionKeyContext
 {
     private readonly IOperationContext _operationContext;
 
@@ -43,6 +44,7 @@ public abstract class ApplicationDbContext : IdentityDbContext<ApplicationUser, 
     public DbSet<ApiKey> ApiKeys { get; set; }
     public DbSet<WebhookSubscription> WebhookSubscriptions { get; set; }
     public DbSet<WebhookDelivery> WebhookDeliveries { get; set; }
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
     public ApplicationDbContext(DbContextOptions options, IOperationContext operationContext)
             : base(options)

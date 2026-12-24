@@ -173,6 +173,9 @@ public class Program
 #endif
 
         builder.Services.AddAppIdentity();
+        // An install that already has protected data under another name sets DataProtection:ApplicationName.
+        builder.Services.AddAppDataProtection(
+            builder.Configuration["DataProtection:ApplicationName"] is { Length: > 0 } name ? name : builder.Environment.ApplicationName);
 
         // IOperationContext — provides user/org/tracing context to the data layer.
         // The factory lambda auto-selects the implementation: HttpOperationContext when

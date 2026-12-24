@@ -6,7 +6,7 @@ scope:
   - deploy/deploy.sh
   - azure-pipelines-release.yml
   - docs/ReleasePipeline.md
-status: pending
+status: applied
 change: "Tentrie 78a5999"
 related:
   - 2026-11-18-container-deployment.md   # apply first

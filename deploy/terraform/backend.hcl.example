@@ -1,0 +1,5 @@
+# Copy to backend.hcl (git-ignored), put in your account id, then:
+#   terraform init -backend-config=backend.hcl
+bucket = "devcoreapp-tfstate-123456789012"
+key    = "prod/terraform.tfstate"
+region = "us-east-1"

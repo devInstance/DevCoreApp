@@ -1,0 +1,28 @@
+# Caddy: TLS termination (automatic Let's Encrypt) in front of the DevCoreApp app.
+# DOMAIN comes from the environment (compose passes it from .env). No ACME email: Let's Encrypt
+# stopped sending expiry notices in 2025, and an empty `email` directive would stop Caddy starting.
+#
+# reverse_proxy already sends X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host, and
+# proxies WebSocket upgrades (SignalR on /hubs) with no extra settings.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy app:8080 {
+		# Fail fast while the app restarts during a deploy instead of hanging the request.
+		lb_try_duration 10s
+	}
+
+	header {
+		# HSTS is also sent by the app (UseHsts); keep Caddy's in step for responses it builds itself.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

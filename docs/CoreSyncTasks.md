@@ -39,16 +39,16 @@ ThreadIQ can apply today.
 
 ## Phase 2: Make DevCoreApp deployable
 
-- [ ] **D6. Keep data-protection keys in the database** (S, migration). Apply `2026-11-18-data-protection-keys-in-db`. Keep the
+- [x] **D6. Keep data-protection keys in the database** (S, migration). Apply `2026-11-18-data-protection-keys-in-db`. Keep the
   application name configurable; ThreadIQ needs that (T4).
-- [ ] **D7. Add the Linux deployment kit** (L; after D3, D6, P2). Apply `2026-11-18-container-deployment`, then Terraform,
+- [x] **D7. Add the Linux deployment kit** (L; after D3, D6, P2). Apply `2026-11-18-container-deployment`, then Terraform,
   `deploy.sh` and the pipeline. Replace the product name with one variable where possible, and use the SES provider.
   _Done when:_ the local trial in the runbook passes for DevCoreApp, including a restore.
-- [ ] **D8. Add the IIS deployment kit** (M). Merge the ThreadIQ and NoCrast scripts: ThreadIQ's chunked upload and JSON
+- [x] **D8. Add the IIS deployment kit** (M). Merge the ThreadIQ and NoCrast scripts: ThreadIQ's chunked upload and JSON
   handling, NoCrast's wait for the worker process and refusal to deploy without a JWT secret. Add a backup before
   deploy and a health check after it.
-- [ ] **D9. Remove dead deployment files** (S): the .NET 8 Azure workflow and the two old scripts per provider in `deployment/sql`.
-- [ ] **D10. Finish [Deployment.md](Deployment.md)** (S; after D7, D8). Point its links at the local files.
+- [x] **D9. Remove dead deployment files** (S): the .NET 8 Azure workflow and the two old scripts per provider in `deployment/sql`.
+- [x] **D10. Finish [Deployment.md](Deployment.md)** (S; after D7, D8). Point its links at the local files.
 
 ## Phase 3: Bring features into DevCoreApp
 

@@ -58,8 +58,8 @@ dotnet test tests/Server/Api/Api.Tests.csproj --filter "FullyQualifiedName~MyTes
 ```
 
 - Three build configurations exist: `Debug`, `Release`, and `ServiceMocks`. CI (`azure-pipelines-ci.yml`) builds `Release` and runs `**/tests/**/*[Tt]ests.csproj`.
-  `.github/workflows/blazor-app-dev_devcoreapp.yml` is a stale Azure Web App deploy (pins .NET 8,
-  triggers on the old `blazor-app-dev` branch) — not the CI of record.
+  Release pipelines deploy a `v*` tag: `azure-pipelines-release.yml` (Linux, `deploy/`) or
+  `deploy-iis/azure-pipelines-release.yml` (Windows). A product sets up one of them.
 - **The mocks project is excluded from `Debug` and `Release`** in `DevInstance.DevCoreApp.slnx`
   (`<Build … Project="false" />`), so a whole-solution build never compiles it. Build or run with
   `-c ServiceMocks` to type-check mock code. The same holds for the client mocks
@@ -124,6 +124,7 @@ variables or user secrets, never by editing the file for a real deployment.
 | `HealthEndpoints` | `HealthEndpointSettings` / `HealthEndpointAccess` — header + shared secret gating `/health/ready` |
 | `EmailConfiguration` | `Program.AddEmailProvider` — `Provider` picks `MailKit` (SMTP, default) or `Ses` (Amazon SES API, AWS-role credentials; [`docs/AmazonSes.md`](docs/AmazonSes.md)) |
 | `StorageConfiguration` | `Program.AddFileStorage` — `Provider` picks `Local` (disk, `BasePath`, never under `wwwroot`) or `S3` (`BucketName`, `Region`, AWS-role credentials) |
+| `DataProtection:ApplicationName` | `Program` — only for an install that already has protected data under another name; the key ring is in the `DataProtectionKeys` table |
 | `Serilog` / `Logging` | log level overrides (the sinks themselves are code — see Hosting) |
 
 Anything tunable at *runtime* (storage limits, feature flags) lives in the `Settings` /

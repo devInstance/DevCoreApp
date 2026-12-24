@@ -6,7 +6,7 @@ scope:
   - Server.Database.Core.Data.AuditInterceptor
   - Server.Services.Core.Authentication.ConfigurationExtensions
   - Server.Api.Program
-status: pending
+status: applied
 related:
   - Tentrie #1315 Linux Support (feature/1315-linux-support)
   - Tentrie migration Postgres 20261118210327_AddDataProtectionKeys

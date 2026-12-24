@@ -1,0 +1,116 @@
+# DevCoreApp production stack: Caddy (TLS) → app → Postgres (+ WAL-G archiving to S3).
+#
+# Lives at /opt/devcoreapp on the server next to Caddyfile, .env and backup/. Every value comes
+# from .env (see .env.example); nothing secret is in this file.
+#
+#   docker compose up -d                      # start / apply changes
+#   docker compose pull app && docker compose up -d app    # deploy a new TAG
+#
+# Local trial with S3 emulated and images built from source: see docker-compose.local.yml.
+
+name: devcoreapp
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+  app:
+    image: ${APP_IMAGE:-devcoreapp/app}:${TAG:?set TAG in .env}
+    restart: unless-stopped
+    # Explicit list, not env_file: the app must not see the Postgres superuser or WAL-G secrets.
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      App__BaseUrl: https://${DOMAIN}
+      Database__Provider: Postgres
+      # GSS Encryption Mode=Disable: no Kerberos here, and probing for it logs a libgssapi error per connection.
+      ConnectionStrings__PostgresConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-devcoreapp};Username=${POSTGRES_USER:-devcoreapp};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env};Pooling=true;GSS Encryption Mode=Disable"
+      JwtSettings__Secret: ${JWT_SECRET:?set JWT_SECRET in .env}
+      HealthEndpoints__ReadySharedSecret: ${HEALTH_READY_SECRET:?set HEALTH_READY_SECRET in .env}
+      # Caddy reaches the app from this compose network (fixed subnet, see networks below).
+      ReverseProxy__KnownNetworks__0: ${COMPOSE_SUBNET:-172.30.0.0/24}
+      StorageConfiguration__Provider: ${STORAGE_PROVIDER:-S3}
+      StorageConfiguration__BucketName: ${FILES_BUCKET:-}
+      StorageConfiguration__Region: ${AWS_REGION:-us-east-1}
+      # Ses (default): Amazon SES API with the instance role, no secret. MailKit: SMTP, 465 = TLS, 587 = STARTTLS.
+      EmailConfiguration__Provider: ${EMAIL_PROVIDER:-Ses}
+      EmailConfiguration__Region: ${AWS_REGION:-us-east-1}
+      EmailConfiguration__FromEmail: ${EMAIL_FROM:-noreply@${DOMAIN}}
+      EmailConfiguration__FromName: ${EMAIL_FROM_NAME:-DevCoreApp}
+      EmailConfiguration__SmtpServer: ${SMTP_SERVER:-}
+      EmailConfiguration__Port: ${SMTP_PORT:-587}
+      EmailConfiguration__Username: ${SMTP_USERNAME:-}
+      EmailConfiguration__Password: ${SMTP_PASSWORD:-}
+      # No AWS credentials: on EC2 the instance role (IMDSv2) supplies them to the SDK.
+    volumes:
+      # Used only with STORAGE_PROVIDER=Local.
+      - app_files:/app/App_Data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: ${PG_IMAGE:-devcoreapp/postgres-walg}:${PG_TAG:-17-3.0.9}
+    restart: unless-stopped
+    shm_size: 256mb
+    stop_grace_period: 60s
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/usr/local/bin/archive-wal.sh %p
+      # Ship a WAL segment at least once a minute while there are writes: at most ~1 min of data loss.
+      - -c
+      - archive_timeout=60
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devcoreapp}
+      POSTGRES_USER: ${POSTGRES_USER:-devcoreapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Data in a subdirectory of the volume: restores can move it aside without touching the mount.
+      PGDATA: /var/lib/postgresql/data/pgdata
+      # WAL-G (archive_command and the backup scripts). Required: without them nothing is backed up.
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:?set WALG_S3_PREFIX in .env}
+      WALG_LIBSODIUM_KEY: ${WALG_LIBSODIUM_KEY:?set WALG_LIBSODIUM_KEY in .env}
+      WALG_LIBSODIUM_KEY_TRANSFORM: hex
+      WALG_COMPRESSION_METHOD: brotli
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      # Logical dumps (backup/dump.sh) go next to the WAL-G prefix, in their own folder.
+      DUMPS_S3_PREFIX: ${DUMPS_S3_PREFIX:?set DUMPS_S3_PREFIX in .env}
+      # wal-g backup-push / pg tools inside the container connect over the local socket.
+      PGHOST: /var/run/postgresql
+      PGUSER: ${POSTGRES_USER:-devcoreapp}
+      PGDATABASE: ${POSTGRES_DB:-devcoreapp}
+    # No ports: Postgres is reachable only on the compose network.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${COMPOSE_SUBNET:-172.30.0.0/24}
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  app_files:

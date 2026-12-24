@@ -3,6 +3,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,23 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 
 public static class ConfigurationExtensions
 {
+    /// <summary>
+    /// Stores the data-protection key ring in the database (<c>DataProtectionKeys</c> table).
+    /// The default location is the user profile folder, which a container loses on every
+    /// redeploy: each restart would mint a new key and break every password-reset and
+    /// email-confirmation link already sent. In the database the keys survive redeploys, are
+    /// shared by every instance, and are covered by database backups.
+    /// </summary>
+    /// <param name="applicationName">A stable name shared by every instance. Without it the
+    /// keys are isolated by content-root path, which differs between hosts. Changing it makes
+    /// everything protected so far unreadable.</param>
+    public static void AddAppDataProtection(this IServiceCollection services, string applicationName)
+    {
+        services.AddDataProtection()
+            .SetApplicationName(applicationName)
+            .PersistKeysToDbContext<ApplicationDbContext>();
+    }
+
     public static void AddAppIdentity(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
