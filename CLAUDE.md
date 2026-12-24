@@ -517,11 +517,12 @@ public static class Sales
 
 **Dual mechanism:**
 - **EF Core `SaveChangesInterceptor`** (`Database/Core/Data/AuditInterceptor.cs`) — catches all changes through the application. Has full user context. This is the primary mechanism.
-- **Database triggers** — on critical tables only. Catches changes from any source. No user context available. Currently **Postgres only**: `audit_trigger_function()` is attached to `AspNetUsers` and `Organizations` via `AuditTriggerExtensions` helpers in `Database/Postgres/Migrations/`. The SqlServer provider has no trigger equivalent yet.
+- **Database triggers** — on critical tables only. Catches changes from any source. No user context available. Currently **Postgres only**: `audit_trigger_function()` is attached to `AspNetUsers`, `Organizations`, `RolePermissions` and `UserPermissionOverrides` via `AuditTriggerExtensions` helpers in `Database/Postgres/Migrations/`. The SqlServer provider has no trigger equivalent yet.
 
 Both write to the same `AuditLogs` table, distinguished by the `AuditSource` enum on the `Source` column (Application vs Database).
 
-**Sensitive fields** decorated with `[AuditExclude]` are omitted from audit values (e.g., `PasswordHash`, `SecurityStamp`).
+**Sensitive fields** decorated with `[AuditExclude]` are omitted from audit values (e.g., `PasswordHash`, `SecurityStamp`), and so is the value of a setting marked `IsSensitive`. The trigger function
+cannot see the attribute; it has [its own list](src/Server/Database/Core/CLAUDE.md#sensitive-columns).
 
 ## Background Jobs
 

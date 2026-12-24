@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore.Migrations;
+using System.Linq;
 
 namespace DevInstance.DevCoreApp.Server.Database.Postgres.Migrations;
 
@@ -28,20 +29,23 @@ DECLARE
     new_values JSONB := NULL;
     record_id TEXT := '';
     record_data JSONB;
+    -- Never copied to AuditLogs. Triggers cannot see [AuditExclude], so every excluded column of a
+    -- table with a trigger must be listed here (AuditLogSecretsTests checks this).
+    excluded TEXT[] := ARRAY['PasswordHash', 'SecurityStamp'];
 BEGIN
     -- Map TG_OP to AuditAction enum values: Insert=0, Update=1, Delete=2
     IF TG_OP = 'INSERT' THEN
         audit_action := 0;
-        new_values := to_jsonb(NEW);
+        new_values := to_jsonb(NEW) - excluded;
         record_data := new_values;
     ELSIF TG_OP = 'UPDATE' THEN
         audit_action := 1;
-        old_values := to_jsonb(OLD);
-        new_values := to_jsonb(NEW);
+        old_values := to_jsonb(OLD) - excluded;
+        new_values := to_jsonb(NEW) - excluded;
         record_data := new_values;
     ELSIF TG_OP = 'DELETE' THEN
         audit_action := 2;
-        old_values := to_jsonb(OLD);
+        old_values := to_jsonb(OLD) - excluded;
         record_data := old_values;
     END IF;
 
@@ -100,6 +104,23 @@ $$ LANGUAGE plpgsql;
     public static void DropAuditTriggerFunction(this MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("DROP FUNCTION IF EXISTS audit_trigger_function() CASCADE;");
+    }
+
+    /// <summary>
+    /// Removes the given columns from the old and new values of existing <c>AuditLogs</c> rows of one table.
+    /// The audited table itself is not touched.
+    /// </summary>
+    public static void RemoveFromAuditLog(this MigrationBuilder migrationBuilder, string tableName, params string[] columns)
+    {
+        var keys = "ARRAY[" + string.Join(", ", columns.Select(c => $"'{c}'")) + "]";
+        var rows = string.Join(" OR ", columns.Select(c =>
+            $@"""OldValues"" LIKE '%""{c}""%' OR ""NewValues"" LIKE '%""{c}""%'"));
+        migrationBuilder.Sql($@"
+UPDATE ""AuditLogs""
+SET ""OldValues"" = (""OldValues""::jsonb - {keys})::TEXT,
+    ""NewValues"" = (""NewValues""::jsonb - {keys})::TEXT
+WHERE ""TableName"" = '{tableName}' AND ({rows});
+");
     }
 
     /// <summary>

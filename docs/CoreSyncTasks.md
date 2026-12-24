@@ -71,10 +71,11 @@ ThreadIQ can apply today.
 - [x] **D22. Split `CLAUDE.md` into area guides** (S).
 - [x] **D23. Database-backed integration tests** (M). Start from Tentrie's `tests/Server/Integration`. D1 shows why
   in-memory tests are not enough.
-- [ ] **D24. Keep password hashes out of the audit log** (S, migration). **Security. Needs a decision.** The PostgreSQL trigger on
-  `AspNetUsers` copies whole rows into `AuditLogs`, with `PasswordHash` and `SecurityStamp`; it ignores `[AuditExclude]`. The fix
-  is raw SQL in a migration, which `CLAUDE.md` leaves to the owner. Decide also whether to clean existing rows.
-  _Done when:_ no new `AuditLogs` row contains `PasswordHash` or `SecurityStamp`.
+- [x] **D24. Keep password hashes out of the audit log** (S, migration). **Security.** The PostgreSQL trigger on `AspNetUsers`
+  copied `PasswordHash` and `SecurityStamp`. Migration `ExcludeSecretsFromAuditLog` stops that and removes hashes and webhook
+  secrets from old `AuditLogs` rows, without touching the secrets themselves (decision 7). SQL Server has no trigger, and its old
+  rows are not cleaned.
+  _Done when:_ no `AuditLogs` row contains `PasswordHash` or `SecurityStamp`.
 
 After each task, write the `out/` document for the forks.
 
@@ -83,7 +84,7 @@ After each task, write the `out/` document for the forks.
 ### Tentrie
 
 - [ ] **E1. Amazon SES provider** (S). Can start now. Turns email on in production, but queued email also needs D1.
-- [ ] **E2. Fixes from D1, D2, D4, D5** (M, migration).
+- [ ] **E2. Fixes from D1, D2, D4, D5, D24** (M, migration).
 - [ ] **E3. Take DevCoreApp's `ReverseProxyHosting` and `SerilogConfiguration`** (S).
 - [ ] **E4. Features from D11 to D18** as they arrive (M each). Skip what the product does not need, and record that.
 - [ ] **E5. Delete the old GitHub workflow; bring `DeploymentPlan.md` checkboxes up to date** (S).
@@ -93,7 +94,7 @@ After each task, write the `out/` document for the forks.
 - [ ] **T1. Reject API keys of deactivated users** (S). **Security. Can start now.**
 - [ ] **T2. Apply the two catch-up documents of 2026-11-07** (L). They replace direct `DbContext` use and fix the settings and
   duplicate-email problems. The code to copy is already in DevCoreApp.
-- [ ] **T3. Fixes from D1, D3, D5** (M, migration). Keep its files where they are; only the default path and path checks change.
+- [ ] **T3. Fixes from D1, D3, D5, D24** (M, migration). Keep its files where they are; only the default path and path checks change.
 - [ ] **T4. Move data-protection keys to the database** (M, migration; after D6). **Import the existing keys first and keep the
   application name `ThreadIQ`.** They encrypt stored AI, mail and social credentials; losing them makes those unreadable.
 - [ ] **T5. Prepare for Linux** (S): reverse proxy support, SkiaSharp for Linux, production log format.
@@ -131,3 +132,5 @@ Made on 2026-12-24.
    compiling, but add no migrations and do not run or test against it. Its migrations already lack 24 tables, so it needs
    catch-up work before a client can use it. See
    [Database/ReadMe.md](../src/Server/Database/ReadMe.md#sql-server-status).
+7. **Audit rows are cleaned by migration (D24).** Raw SQL is approved for this. It changes only `AuditLogs`, never the live hashes
+   and secrets.

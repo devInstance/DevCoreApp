@@ -30,8 +30,8 @@ same code.
 `[AuditExclude]` to `RefreshToken.TokenHash`, `RefreshToken.ReplacedByTokenHash`, `ApiKey.KeyHash` and
 `WebhookSubscription.Secret`. NoCrast needs the `RefreshToken` part too if it has the audit log.
 
-The database trigger on `AspNetUsers` still copies password hashes; that is open as D24. This stops new copies only. Decide per installation whether to clear those values from old `AuditLogs` rows, and replace the
-webhook secrets.
+This stops new copies from the application. The database trigger and the old rows are in
+[2026-12-24-audit-log-secrets](2026-12-24-audit-log-secrets.md); apply both in the same release.
 
 ## What each fork needs
 

@@ -109,7 +109,11 @@ public static class ConfigurationExtensions
 
         // Apply pending migrations
         var db = services.GetRequiredService<ApplicationDbContext>();
+        // A migration that rewrites a large table can need more than the default 30 seconds.
+        var commandTimeout = db.Database.GetCommandTimeout();
+        db.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
         await db.Database.MigrateAsync();
+        db.Database.SetCommandTimeout(commandTimeout);
 
         // Seed Identity roles
         var roleManager = services.GetRequiredService<RoleManager<ApplicationRole>>();

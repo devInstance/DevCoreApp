@@ -127,6 +127,14 @@ public class AuditInterceptor : SaveChangesInterceptor
                 }
             }
 
+            if (entry.Entity is Setting)
+            {
+                // Also when the flag is being turned off: the old value was a secret.
+                var sensitive = entry.Property(nameof(Setting.IsSensitive));
+                if (sensitive.CurrentValue is true || sensitive.OriginalValue is true)
+                    excludedProperties.Add(nameof(Setting.Value));
+            }
+
             var oldValues = new Dictionary<string, object?>();
             var newValues = new Dictionary<string, object?>();
             var tempKeyProperties = new List<string>();

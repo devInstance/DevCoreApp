@@ -44,4 +44,5 @@ foreach (var term in SearchTokens.Split(search))
 ## Sensitive columns
 
 Put `[AuditExclude]` on hashes, tokens and secrets, or they are copied into `AuditLogs`. Database audit triggers do not know the
-attribute, so do not attach one to a table with such a column.
+attribute: before attaching one to a table with such a column, add the column to `excluded` in `AuditTriggerExtensions` and
+re-create the function in a migration. `AuditLogSecretsTests` fails when one is missing.
