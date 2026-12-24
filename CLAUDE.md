@@ -81,7 +81,29 @@ dotnet test tests/Server/Api/Api.Tests.csproj --filter "FullyQualifiedName~MyTes
   DartSassBuilder package, and `Scripts/*.ts` → `wwwroot/scripts/*.js` via a `CompileTypeScript`
   MSBuild target that shells out to `tsc` (only when a `.ts` changed; the compiled JS is committed).
   Editing a `.ts` file needs `tsc` on PATH (`npm i -g typescript`).
-- After changing entities, **do not** scaffold EF migrations yourself — see the rule in "Things To Never Do".
+- After changing entities, generate the EF migrations with `dotnet ef` — see [EF Core Migrations](#ef-core-migrations). Never write migration code by hand.
+
+### EF Core Migrations
+
+Coding agents may create migrations, but **only by running `dotnet ef`**. Never write or edit a
+migration, its `.Designer.cs`, or a `*ModelSnapshot.cs` directly. A schema change needs one
+migration per provider, with the same name, run from the repo root:
+
+```bash
+dotnet ef migrations add <Name> --project src/Server/Database/Postgres --startup-project src/Server/Api --context PostgresApplicationDbContext
+dotnet ef migrations add <Name> --project src/Server/Database/SqlServer --startup-project src/Server/Api --context SqlServerApplicationDbContext -- --Database:Provider=SqlServer
+```
+
+1. **Before changing entities**, run `dotnet ef migrations has-pending-model-changes` with the same
+   options for each provider. If one already reports changes, stop and tell the user: the new
+   migration would also pick up that unrelated drift.
+2. Generate the migrations, then read them. Check for unexpected drops, and for renames generated as
+   drop + add (data loss).
+3. If the output is wrong, undo it with `dotnet ef migrations remove` (same options), fix the entity
+   or model configuration, and generate again. Do not patch the generated files.
+4. If the change needs something EF cannot generate (triggers, data backfill, raw SQL), tell the
+   user and let them decide; do not add it yourself.
+5. If `dotnet ef` is missing or fails, report it. Do not fall back to writing the files.
 
 ### Configuration
 
@@ -580,5 +602,401 @@ implemented in `CoreQueryRepository` before services can reach it.
 - Never create `InputModel` classes in pages — DTOs carry validation attributes
 - Never bypass the organization scoping filter with `IgnoreQueryFilters()` unless explicitly required for admin/system operations
 - Never use `ILogger` / `LogInformation` — use `IScopeLog` from DevInstance.LogScope
-- Never create or scaffold EF Core migrations (`dotnet ef migrations add`) — notify the user that a migration is needed and let them create it
+- Never write or edit EF Core migration code (migrations, `.Designer.cs`, model snapshots) by hand — generate it with `dotnet ef` (see [EF Core Migrations](#ef-core-migrations))
 - Never edit shared `Core` code in place for a product-only change without fencing it in a `#region project-specific <Product>:` block (or the non-C# equivalent) — see [Marking project-specific deviations](#marking-project-specific-deviations)
+
+## Toolkit Library Reference
+
+The two blocks below are copied unchanged from the libraries' own repositories
+([BlazorToolkit](https://github.com/devInstance/BlazorToolkit/blob/master/docs/agent-instructions.md),
+[WebServiceToolkit](https://github.com/devInstance/WebServiceToolkit/blob/main/docs/agent-instructions.md)).
+Use them for the library API and its pitfalls. Do not edit inside the BEGIN/END markers; replace the
+whole block when a package is upgraded.
+
+**This repository's conventions take precedence.** Where the generic samples differ, do this instead:
+
+| The blocks show | In DevCoreApp |
+|---|---|
+| Server services use `[WebService]` + `AddServerWebServices()` | Server services use `[BlazorService]` + `AddBlazorServices()` too (mocks: `[BlazorServiceMock]`). Nothing registers `[WebService]` classes here |
+| API services return plain DTOs | Services derive from `BaseService` and return `ServiceActionResult<T>` |
+| Services wrap their body in the server `ServiceUtils.HandleServiceCallAsync` | Not used; toolkit exceptions propagate to the controller |
+| Actions call `this.HandleWebRequestAsync<T>(...)` | Controllers derive from `ApiControllerBase` and call `HandleServiceAsync(() => ...)`, which unwraps the result |
+| `new ProductQuery(db)` in a service | `await using var repo = RepositoryFactory.Create();` then `repo.Get{Entity}Query(...)` |
+| A list class per entity, `CreateList<TList, T>` | `PagedList<T>` and `PagedList.Create(...)` from `Shared.Model/Core/Common` |
+| Query model with `SortBy` + `Asc`; client `.Top()/.Page()/.Sort()` | Derive from `ListQuery` (`sortBy=-CreateDate,Name`, no `asc`) and pass it with `.Query(model)` |
+| `Uri.EscapeDataString` on `.Query(model)` strings | Not needed: use the `Query` extension in `Client.Services/Core/Api`, which encodes. Don't import `DevInstance.BlazorToolkit.Http.Extensions` next to it |
+| One `IApiContext<T>` registration per model, injected | Client services derive from `ApiServiceBase` and use `CallAsync(() => Api<T>("api/...")...)` |
+| Pages inherit `ServiceExecutionHostComponent` | Pages take `[CascadingParameter] IServiceExecutionHost Host` from the layout and call `Host.ServiceReadAsync(...)` / `Host.ServiceSubmitAsync(...)` |
+
+<!-- BEGIN DevInstance.BlazorToolkit (10.7.x) agent instructions
+     Copy everything from this line to the END marker into the consuming app's AGENTS.md or CLAUDE.md.
+     When updating, replace the whole block. Source: https://github.com/devInstance/BlazorToolkit/blob/master/docs/agent-instructions.md -->
+
+## DevInstance.BlazorToolkit
+
+This app uses `DevInstance.BlazorToolkit` (services, HTTP, component state, validation, offline) and optionally `DevInstance.BlazorToolkit.Components` (Bootstrap UI, `HDataGrid`). Keep both on the same version. Do not decompile the packages; use the rules below, then the full docs:
+
+- Usage guide: https://raw.githubusercontent.com/devInstance/BlazorToolkit/master/docs/USAGE.md
+- `HDataGrid`, `GridSettings`, `HSearchBar`: https://raw.githubusercontent.com/devInstance/BlazorToolkit/master/docs/components.md
+- Offline stack: https://raw.githubusercontent.com/devInstance/BlazorToolkit/master/docs/offline-tools.md
+
+### Rules
+
+- If this project's own instructions differ from this block, follow the project's.
+- Data flow: component → `ServiceReadAsync`/`ServiceSubmitAsync` → `[BlazorService]` service → `IApiContext<T>` (WASM) or repository (server). Don't use `HttpClient` in components or hand-write `isLoading`/`try-catch` around service calls.
+- Service methods return `Task<ServiceActionResult<T>>` and wrap their body in `ServiceUtils`. There are two classes with that name; import the one for the host:
+  - WASM: `DevInstance.BlazorToolkit.Services.Wasm` → `ServiceUtils.HandleWebApiCallAsync`
+  - Server: `DevInstance.BlazorToolkit.Services.Server` → `ServiceUtils.HandleServiceCallAsync`
+- Models implement `IModelItem`; list responses are your own class implementing `IModelList<T>` (`DevInstance.WebServiceToolkit.Common.Model`). Page numbers are zero-based.
+- Obsolete, don't use: `ModelItem`, `ModelList<T>`, `ExecuteListAsync()`.
+- These names are spelled this way in the API: `BoostrapValidationMessage`, and the `sucessAsync:` parameter (but `CallContext<T>.SuccessAsync`).
+
+### Setup (WASM `Program.cs`)
+
+```csharp
+using DevInstance.BlazorToolkit.Http;
+using DevInstance.BlazorToolkit.Tools;
+using DevInstance.LogScope.Extensions;  // package DevInstance.LogScope.NET
+using DevInstance.LogScope.Formatters;
+
+builder.Services.AddHttpClient("MyApp", c => c.BaseAddress = new Uri(builder.HostEnvironment.BaseAddress));
+builder.Services.AddScoped<IHttpApiContextFactory>(sp =>
+    new HttpApiContextFactory(sp.GetRequiredService<IHttpClientFactory>(), "MyApp", "api"));
+
+// One registration per model: IApiContext<T> is NOT registered automatically.
+builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpApiContextFactory>().CreateDefault<TodoItem>("todos"));
+
+// Required: ServiceExecutionHostComponent and the offline stack inject IScopeManager.
+builder.Services.AddConsoleScopeLogging(DevInstance.LogScope.LogLevel.INFO, new DefaultFormattersOptions());
+
+builder.Services.AddBlazorServices(); // registers the [BlazorService] classes of the CALLING assembly
+```
+
+- Server and WASM projects each call `AddBlazorServices()` and register logging. For services in another assembly use `AddBlazorServices(assembly)`.
+- `[BlazorService]` is Scoped by default; `[BlazorService(ServiceLifetime.Singleton)]` changes it. A class with interfaces is registered under each interface and **not** under its own type, so inject the interface. A class without interfaces is injected directly.
+- `[BlazorServiceMock]` + `AddBlazorServicesMocks()` do the same for mocks.
+
+### Service (WASM)
+
+```csharp
+using DevInstance.BlazorToolkit.Http;
+using DevInstance.BlazorToolkit.Http.Extensions; // Top, Page, Search, Sort, Query
+using DevInstance.BlazorToolkit.Services;
+using DevInstance.BlazorToolkit.Services.Wasm;
+using DevInstance.BlazorToolkit.Tools;
+
+[BlazorService]
+public class TodoService(IApiContext<TodoItem> api) : ITodoService
+{
+    public Task<ServiceActionResult<TodoList?>> GetItemsAsync(int top, int page, string? search) =>
+        ServiceUtils.HandleWebApiCallAsync(async _ =>
+        {
+            var request = api.Get().Top(top).Page(page).Sort("title", true); // ?top=&page=&sortBy=&asc=
+            if (!string.IsNullOrEmpty(search))
+                request = request.Search(Uri.EscapeDataString(search));
+            return await request.ExecuteAsync<TodoList>();
+        });
+
+    public Task<ServiceActionResult<TodoItem?>> GetAsync(string id) =>
+        ServiceUtils.HandleWebApiCallAsync(async _ => await api.Get(id).ExecuteAsync());
+
+    public Task<ServiceActionResult<TodoItem?>> AddAsync(TodoItem item) =>
+        ServiceUtils.HandleWebApiCallAsync(async _ => await api.Post(item).ExecuteAsync());
+
+    public Task<ServiceActionResult<TodoItem?>> UpdateAsync(TodoItem item) =>
+        ServiceUtils.HandleWebApiCallAsync(async _ => await api.Put(item, item.Id).ExecuteAsync());
+
+    public Task<ServiceActionResult<bool>> DeleteAsync(string id) =>
+        ServiceUtils.HandleWebApiCallAsync(async _ => await api.Delete(id).ExecuteAsync<bool>()); // endpoint returns true
+}
+```
+
+- `ExecuteAsync()` reads the response as `T`, `ExecuteAsync<O>()` as `O`. **Every endpoint, including PUT and DELETE, must return a JSON body of that type**: an empty response (204) is reported as a failure.
+- Path segments and query values are **not** URL-encoded. Apply `Uri.EscapeDataString` to free text, including string properties passed through `.Query(model)`.
+- Add other parameters with `.Path("x")`, `.Parameter("name", value)`, or `.Query(model)`. `.Query` skips nulls and empty strings, comma-joins arrays, and uses property names as they are unless marked `[QueryName("x")]` (`DevInstance.WebServiceToolkit.Http.Query`). Adding the same parameter twice throws.
+- Start every request with `Get`/`Post`/`Put`/`Delete`. A context holds one request at a time, so don't run parallel requests on the same instance.
+- `.Fragment()` is not implemented and throws.
+- To return failures yourself: `ServiceActionResult<T>.Failed("message")`, `.Unauthorized()`, or for a form field `.Failed(new ServiceActionError { ErrorType = ServiceActionErrorType.Validation, PropertyName = nameof(TodoItem.Title), Message = "..." })`.
+
+### Component
+
+```razor
+@page "/todos"
+@using DevInstance.BlazorToolkit.Components
+@using DevInstance.BlazorToolkit.Services
+@using DevInstance.BlazorToolkit.Validators
+@inherits ServiceExecutionHostComponent
+@inject ITodoService Service
+
+<ErrorMessageBanner IsError="IsError" Message="@ErrorMessage" />
+
+<EditForm Model="newTodo" OnValidSubmit="AddAsync">
+    <ServiceResultValidationEx @ref="validator" CssProviderType="BootstrapFieldCssClassProvider" />
+    <InputText @bind-Value="newTodo.Title" class="form-control" />
+    <BoostrapValidationMessage For="@(() => newTodo.Title)" />
+    <button type="submit" class="btn btn-primary" disabled="@InProgress">Add</button>
+</EditForm>
+
+@foreach (var todo in todos?.Items ?? [])
+{
+    <div>@todo.Title</div>
+}
+<ModelDataPager List="todos" InProgress="InProgress" OnPageChanged="LoadAsync" />
+
+@code {
+    private TodoList? todos;
+    private TodoItem newTodo = new();
+    private ServiceResultValidationEx<BootstrapFieldCssClassProvider>? validator;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync(); // required when overriding
+        await LoadAsync(0);
+    }
+
+    private Task LoadAsync(int page) =>
+        this.ServiceReadAsync(
+            handler: () => Service.GetItemsAsync(10, page, null),
+            success: r => todos = r,
+            stateKey: nameof(todos)); // optional: reuses the prerendered result
+
+    private Task AddAsync() =>
+        this.BeginServiceCall(ServiceExecutionType.Submitting)
+            .DispatchCall(
+                handler: () => Service.AddAsync(newTodo),
+                success: _ => newTodo = new(),
+                error: errors => validator?.DisplayErrors(errors) ?? false) // true = handled, no banner
+            .DispatchCall(handler: () => Service.GetItemsAsync(10, 0, null), success: r => todos = r)
+            .ExecuteAsync();
+}
+```
+
+- The base class provides `InProgress`, `IsReading`, `IsSubmitting`, `IsError`, `ErrorMessage`. The `this.` prefix is required: the calls are extension methods.
+- For a single write use `this.ServiceSubmitAsync(handler: ..., success: ..., error: ...)`. Pass arguments by name: its parameter order differs from `ServiceReadAsync`, and it has no `stateKey`.
+- Failures and exceptions don't throw to the component; they set `IsError`/`ErrorMessage`. The `error` callback isn't called for unauthorized results, which go to `ShowLogin()`.
+- Chained `DispatchCall`s run in order and stop at the first failure. `ExecuteAsync(ignoreFailures: true)` runs them all. `ExecuteAsync` returns whether all succeeded.
+- `stateKey` must be unique among the components on a page. It needs a concrete list class, not `ExecuteModelListAsync()`.
+- Use `enableProgress: false` for background refreshes.
+- Instead of inheriting, a page can use `@layout BlazorToolkitPageLayout` (Components package) with `[CascadingParameter] public IServiceExecutionHost? Host { get; set; }` and call `Host.ServiceReadAsync(...)`. The layout shows progress and errors; `stateKey` has no effect there.
+
+### UI components (`DevInstance.BlazorToolkit.Components` package)
+
+- `ErrorMessageBanner`, `PageProgress`, `LoadingProgress`, `DataPager`, `ModelDataPager`, `SortableHeader` need Bootstrap 5 CSS and Bootstrap Icons. `ServiceExecutionHostComponent` shares their namespace but is in the core package.
+- If a component renders nothing, check for build warning `RZ10012`: a missing package or `@using` doesn't fail the build.
+- For list pages prefer `HDataGrid` to a hand-written `<table>`. Read components.md (above) first. It needs the Bootstrap 5.3 JS bundle, an interactive render mode, the stylesheet `_content/DevInstance.BlazorToolkit.Components/css/blazortoolkit-components.css`, and `@using DevInstance.BlazorToolkit.Components.DataGrid` / `.Search`. It has no script tag to add.
+
+```razor
+<HDataGrid TItem="TodoItem" Data="todos" Columns="columns" IsLoading="InProgress"
+           OnSort="SortAsync" OnPageChanged="LoadAsync" />
+@code {
+    // Field = the API's sort key. The grid only raises OnSort/OnPageChanged; your code reloads the data.
+    private List<ColumnDescriptor<TodoItem>> columns = new()
+    {
+        new() { Field = "title", Label = "Title", ValueSelector = x => x.Title },
+    };
+    private Task SortAsync(HSortableHeaderSortArgs e) { /* e.SortBy, e.IsAscending */ return LoadAsync(0); }
+}
+```
+
+### Offline (WASM only, opt-in)
+
+Read offline-tools.md (above) before using `AddBlazorOffline`, `AddCacheableSource<T>` or `AddCrudSyncHandler<T>`. Easy to miss:
+
+- Register the factory as `IHttpApiContextFactory` with a base URL, as in Setup. If only the concrete `HttpApiContextFactory` is registered, refresh and sync never reach the server and nothing throws.
+- Load `_content/DevInstance.BlazorToolkit/js/blazortoolkit-db.js` and `blazortoolkit-connectivity.js` before `blazor.webassembly.js`, and call `InitializeAsync()` on `IObjectStore` and `IConnectivityService` after `builder.Build()`.
+- Increase `DatabaseVersion` whenever you add a store or index.
+- `SaveLocal` must keep local records that still have a pending outbox entry, or a background refresh deletes them.
+
+<!-- END DevInstance.BlazorToolkit agent instructions -->
+
+<!-- BEGIN DevInstance.WebServiceToolkit (10.3.x, Common 10.4.x, Database 10.0.x) agent instructions
+     Copy everything from this line to the END marker into the consuming app's AGENTS.md or CLAUDE.md.
+     When updating, replace the whole block. Source: https://github.com/devInstance/WebServiceToolkit/blob/main/docs/agent-instructions.md -->
+
+## DevInstance.WebServiceToolkit
+
+This app's ASP.NET Core API uses `DevInstance.WebServiceToolkit` (query binding, errors, service registration). It brings in `DevInstance.WebServiceToolkit.Common` (models, list envelope; the only package to reference from shared or WASM projects) and `DevInstance.WebServiceToolkit.Database` (query object interfaces). The three packages have independent version numbers. Do not decompile them; use the rules below, then the full docs:
+
+- Usage guide, with a complete paged/searchable API: https://raw.githubusercontent.com/devInstance/WebServiceToolkit/main/docs/USAGE.md
+- Query objects (EF Core example): https://raw.githubusercontent.com/devInstance/WebServiceToolkit/main/docs/database-queries.md
+
+### Rules
+
+- If this project's own instructions differ from this block, follow the project's.
+- Request flow: controller action wrapped in `HandleWebRequestAsync` → `[WebService]` service → query object. Services return plain DTOs and **throw** toolkit exceptions for expected failures. Don't write try/catch, `NotFound()` or `BadRequest()` in actions.
+- Models implement `IModelItem` (string `Id`). List responses are your own class implementing `IModelList<T>`, built with `ModelListResult.CreateList<TList, T>`.
+- Page numbers are zero-based. `SortOrder` entries are `"+Name"` (ascending) or `"-Name"` (descending).
+- Obsolete, don't use: `ModelItem`, `ModelList<T>`, and the one-type-argument `CreateList<T>` / `SingleItemList<T>`.
+- `[QueryModel]` and `[QueryName]` ship in the Common package, but their namespace is `DevInstance.WebServiceToolkit.Http.Query`.
+
+### Setup (`Program.cs`)
+
+```csharp
+using DevInstance.WebServiceToolkit.Controllers;
+using DevInstance.WebServiceToolkit.Http.Query;
+using DevInstance.WebServiceToolkit.Tools;
+
+builder.Services.AddControllers()
+    .AddWebServiceToolkitQuery()    // binds [QueryModel] classes from the query string
+    .AddWebServiceToolkitErrors();  // [ApiController] validation 400s use the WebServiceError body
+builder.Services.AddServerWebServices(); // registers the [WebService] classes of the CALLING assembly
+```
+
+- For services in another assembly use `AddServerWebServices(assembly)`. All are Scoped.
+- A class with interfaces is registered under each interface and **not** under its own type, so inject the interface. A class without interfaces is injected directly.
+- `[WebServiceMock]` + `AddServerWebServicesMocks()` do the same for mocks.
+
+### Models (shared project, Common package only)
+
+```csharp
+using System.ComponentModel;
+using DevInstance.WebServiceToolkit.Common.Model;
+using DevInstance.WebServiceToolkit.Http.Query;
+
+public class Product : IModelItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+}
+
+public class ProductList : IModelList<Product>
+{
+    public int TotalCount { get; set; }
+    public int PagesCount { get; set; }
+    public int Page { get; set; }
+    public int Count { get; set; }
+    public string[] SortOrder { get; set; } = [];
+    public string Search { get; set; } = string.Empty;
+    public Product[] Items { get; set; } = [];
+}
+
+[QueryModel]
+public class ProductListParams // ?top=10&page=0&search=blue&sortBy=Price&asc=false&categories=a,b
+{
+    [DefaultValue(10)] public int Top { get; set; }
+    public int Page { get; set; }
+    public string? Search { get; set; }
+    public string? SortBy { get; set; }
+    [DefaultValue(true)] public bool Asc { get; set; }
+    public string[]? Categories { get; set; } // comma-separated
+}
+```
+
+- `Top`, `Page`, `Search`, `SortBy`, `Asc` are the parameters BlazorToolkit's `.Top()`, `.Page()`, `.Search()`, `.Sort()` send. Keep these names. Matching ignores case; `[QueryName("x")]` renames a parameter.
+- The `[DefaultValue]` literal must match the property type. `[DefaultValue(10)]` on a `decimal` property makes every request without that parameter fail with a 500; use a property initializer (`= 10m`) there.
+- Supported: string, bool, int, long, decimal, double, Guid, DateTime, DateOnly (`yyyy-MM-dd`), TimeOnly, enums, their nullable forms, and arrays/`List<T>` of them. No nested objects.
+
+### Service
+
+```csharp
+using DevInstance.WebServiceToolkit.Common.Tools;
+using DevInstance.WebServiceToolkit.Database.Queries.Extensions; // Paginate
+using DevInstance.WebServiceToolkit.Exceptions;
+using DevInstance.WebServiceToolkit.Tools;
+
+[WebService]
+public class ProductService(CatalogDbContext db) : IProductService
+{
+    public async Task<ProductList> GetListAsync(ProductListParams p)
+    {
+        if (p.Top is < 1 or > 100)
+            throw new BadRequestException("top must be between 1 and 100", nameof(p.Top));
+
+        var query = new ProductQuery(db)
+            .Search(p.Search ?? string.Empty)
+            .SortBy(p.SortBy ?? nameof(Product.Name), p.Asc);
+
+        var total = await query.Clone().CountAsync(); // count before paging
+        var items = await query.Clone().Paginate(p.Top, p.Page).ToArrayAsync();
+
+        return ModelListResult.CreateList<ProductList, Product>(
+            items, totalCount: total, top: p.Top, page: p.Page,
+            sortOrder: [(query.IsAsc ? "+" : "-") + query.SortedBy],
+            search: p.Search ?? string.Empty);
+    }
+
+    public async Task<Product> GetAsync(string id) =>
+        await new ProductQuery(db).ByPublicId(id).FirstOrDefaultAsync()
+        ?? throw new RecordNotFoundException(id);
+
+    public async Task<Product> CreateAsync(Product input)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name))
+            throw new BadRequestException("Name is required", nameof(Product.Name)); // shown on that form field
+
+        var query = new ProductQuery(db);
+        var product = query.CreateNew(); // new Product { Id = IdGenerator.New() }
+        product.Name = input.Name;
+        product.Price = input.Price;
+        await query.AddAsync(product);
+        return product;
+    }
+
+    public async Task DeleteAsync(string id) =>
+        await new ProductQuery(db).RemoveAsync(await GetAsync(id));
+}
+```
+
+- `ProductQuery` is a class you write per entity. It implements `IModelQuery<Product, ProductQuery>` (`CreateNew`, `AddAsync`, `UpdateAsync`, `RemoveAsync`, `Clone`), `IQPageable<ProductQuery>` (`Skip`, `Take`), `IQSearchable<ProductQuery>` (`ByPublicId`, `Search`) and `IQSortable<ProductQuery>` (`SortBy`, `SortedBy`, `IsAsc`), from `DevInstance.WebServiceToolkit.Database.Queries`. The package has no implementation and no execution methods: add `CountAsync`, `ToArrayAsync`, `FirstOrDefaultAsync` and filters yourself. Copy the shape from step 5 of USAGE.md.
+- Query methods modify the instance. `Clone()` before counting and paging.
+- `CreateList` doesn't page, sort or search; it only fills the envelope. Always pass `totalCount`, `top` and `page`, or it reports one page. Pass `sortOrder` and `search` too, or they are set to null.
+- With no results, `CreateList` returns `Page = -1` and `PagesCount = 0`. Don't send that `Page` back as the next request's page.
+- Don't use `useSearchMarkup: true`: it writes `<mark>` tags into the item objects, including tracked EF entities. For highlights implement `IModelListHighlights` on the list class (USAGE.md, step 9).
+
+### Controller
+
+```csharp
+using DevInstance.WebServiceToolkit.Controllers;
+using Microsoft.AspNetCore.Mvc;
+
+[ApiController]
+[Route("api/products")]
+public class ProductsController(IProductService service) : ControllerBase
+{
+    [HttpGet]
+    public Task<ActionResult<ProductList>> GetList([FromQuery] ProductListParams p) =>
+        this.HandleWebRequestAsync<ProductList>(async () => Ok(await service.GetListAsync(p)));
+
+    [HttpGet("{id}")]
+    public Task<ActionResult<Product>> Get(string id) =>
+        this.HandleWebRequestAsync<Product>(async () => Ok(await service.GetAsync(id)));
+
+    [HttpPost]
+    public Task<ActionResult<Product>> Create(Product input) =>
+        this.HandleWebRequestAsync<Product>(async () => Ok(await service.CreateAsync(input)));
+
+    [HttpDelete("{id}")]
+    public Task<ActionResult<bool>> Delete(string id) =>
+        this.HandleWebRequestAsync<bool>(async () =>
+        {
+            await service.DeleteAsync(id);
+            return Ok(true); // not NoContent(): BlazorToolkit clients need a JSON body
+        });
+}
+```
+
+- The `this.` prefix is required: `HandleWebRequestAsync` is an extension method. Pass an `IScopeLog` as its second argument to log errors.
+- Put `[FromQuery]` on `[QueryModel]` parameters. Without it ASP.NET infers a body parameter, and an action that also takes a body DTO fails at startup.
+- Keep `[ApiController]`. Without it, invalid query values only end up in `ModelState` and the action still runs.
+
+### Errors
+
+Namespace `DevInstance.WebServiceToolkit.Exceptions`:
+
+| Throw | Status | `errorType` |
+|-------|--------|-------------|
+| `BadRequestException(message, propertyName)` | 400 | 3 Validation |
+| `UnauthorizedException()` | 401 | 2 General |
+| `ForbiddenException()` | 403 | 2 General |
+| `RecordNotFoundException(id)` | 404 | 2 General |
+| `RecordConflictException(message)` | 409 | 2 General |
+| `UnprocessableEntityException(message, propertyName)` | 422 | 3 Validation |
+| any other exception | 500 | 1 Exception (message hidden outside Development) |
+
+- The body is always `{ "errorType", "message", "propertyName" }` (`WebServiceError`). `RecordNotFoundException`, `RecordConflictException` and `UnauthorizedException` add their own prefix, so pass only the id or detail: `RecordNotFoundException("42")` gives `Record not found: 42`.
+- For another status, derive from `WebServiceException(statusCode, message, propertyName)`.
+- Outside controllers (middleware, `IExceptionHandler`) use `ControllerUtils.ToWebServiceError(exception)`.
+- `errorType` must stay numeric for BlazorToolkit clients: don't add a global `JsonStringEnumConverter`.
+
+<!-- END DevInstance.WebServiceToolkit agent instructions -->

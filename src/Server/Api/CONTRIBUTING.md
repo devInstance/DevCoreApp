@@ -26,8 +26,9 @@ Also read: [`docs/Api.md`](../../../docs/Api.md) (wire contract),
   interceptor stamps it.
 - Mark secrets `[AuditExclude]`.
 - Product entities go in `Database/Core/App/Models/<Entity>` (there is no `Core.Core`).
-- **A schema change needs a migration in both `Database/Postgres` and `Database/SqlServer`.** Do
-  not scaffold it: tell the maintainer a migration is needed.
+- **A schema change needs a migration in both `Database/Postgres` and `Database/SqlServer`.**
+  Generate both with `dotnet ef`, never by hand: see
+  [EF Core Migrations](../../../CLAUDE.md#ef-core-migrations).
 
 ## 2. Query: `Database/Core/Data/Queries/`
 
@@ -203,8 +204,7 @@ public partial class ApiKeysPage
 
 ## Checklist
 
-- [ ] Entity (+ `IOrganizationScoped`) → tell the maintainer a migration is needed for **both**
-      providers
+- [ ] Entity (+ `IOrganizationScoped`) → migration generated with `dotnet ef` for **both** providers
 - [ ] Query + `IQueryRepository.Get{Entity}Query` + `CoreQueryRepository`
 - [ ] DTO (`IModelItem`, validation attributes) + decorators
 - [ ] Server service + interface + server mock

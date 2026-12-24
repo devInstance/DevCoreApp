@@ -53,9 +53,9 @@ private void ConfigureDatabase(IServiceCollection services)
 
 ## Migrations
 
-Migrations are owned by the provider project. To create a migration, navigate to the WebService project directory and run:
+Migrations are owned by the provider project. To create a migration, navigate to the Api project directory and run the command below. For commands that run from the repo root, provider selection for SqlServer, and the rules for coding agents, see [EF Core Migrations](../../../CLAUDE.md#ef-core-migrations).
 
-**Working Directory:** `src\Server\WebService`
+**Working Directory:** `src\Server\Api`
 
 **Command:**
 ```
