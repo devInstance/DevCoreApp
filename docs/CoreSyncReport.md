@@ -166,13 +166,12 @@ Real gaps:
 | Npgsql.EntityFrameworkCore | 10.0.0 | 10.0.0 | 10.0.4 | 10.0.0 | 10.0.4 |
 | MailKit | 4.15.0 | 4.15.0 | 5.1.0 | 4.18.1 | 5.1.0 |
 | System.Text.Json | 10.0.3 | 10.0.3 | 10.0.16 | – | 10.0.16, or remove |
-| BlazorToolkit | 10.7.0 | 10.7.0 | 10.7.0 | 10.5.2 | 10.8.0 when published |
-| WebServiceToolkit | 10.3.2 | 10.3.2 | 10.3.2 | 10.3.2 | 10.3.4 when published |
+| BlazorToolkit | 10.7.0 | 10.7.0 | 10.7.0 | 10.5.2 | 10.8.0 |
+| WebServiceToolkit | 10.3.2 | 10.3.2 | 10.3.2 | 10.3.2 | 10.3.4 |
 | SkiaSharp | 3.* | 3.* | 4.159.0 | – | Decide |
 | xunit.v3 | 3.2.2 | 3.2.2 | 4.0.4 | 3.2.2 | Decide |
 
-A test project with the target versions of the first four rows had no known vulnerabilities on 2026-12-24. On the same day
-nuget.org had BlazorToolkit 10.7.1, WebServiceToolkit 10.3.3 and WebServiceToolkit.Common 10.4.0 as the latest, so the 10.8 upgrade cannot start.
+A test project with the target versions of the first four rows had no known vulnerabilities on 2026-12-24.
 
 ## State of the sync documents
 

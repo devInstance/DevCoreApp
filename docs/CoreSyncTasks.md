@@ -65,9 +65,8 @@ ThreadIQ can apply today.
   `OrganizationTreePage` with ThreadIQ's list and detail pages (decision 2).
 - [x] **D19. Mailbox and calendar integrations** (L). Apply four documents in order: inbound integrations, send, HTML body,
   resumable sync.
-- [ ] **D20. BlazorToolkit 10.8** (S). **Blocked** until all packages are on nuget.org. On
-  2026-12-24 BlazorToolkit 10.8.0 is there, but WebServiceToolkit 10.3.4 and WebServiceToolkit.Common 10.4.1 are not. Upgrade packages and code in one commit,
-  or values are URL-encoded twice.
+- [x] **D20. BlazorToolkit 10.8** (S), with WebServiceToolkit 10.3.4 and WebServiceToolkit.Common 10.4.1. Upgrade packages and
+  code in one commit, or values are URL-encoded twice.
 - [x] **D21. One type per file, service-call pattern** (M). Do it between features; it touches many files.
 - [x] **D22. Split `CLAUDE.md` into area guides** (S).
 - [x] **D23. Database-backed integration tests** (M). Start from Tentrie's `tests/Server/Integration`. D1 shows why
@@ -107,7 +106,7 @@ After each task, write the `out/` document for the forks.
 - [ ] **N1. Update packages** (S) as in D2.
 - [ ] **N2. Replace its four fenced fixes with the shared versions** (S; after D1, D4, D5).
 - [ ] **N3. Data-protection keys in the database** (S, migration; after D6).
-- [ ] **N4. BlazorToolkit 10.8 and the Components package** (M; blocked with D20). Without the Components package the build only
+- [ ] **N4. BlazorToolkit 10.8 and the Components package** (M). Without the Components package the build only
   warns, and components disappear from pages.
 - [ ] **N5. Reverse proxy support** (S). Needed before a move to Linux.
 

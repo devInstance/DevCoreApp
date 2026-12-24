@@ -8,8 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-	  <PackageReference Include="DevInstance.BlazorToolkit" Version="10.7.1" />
-	  <PackageReference Include="DevInstance.WebServiceToolkit.Common" Version="10.4.0" />
+	  <PackageReference Include="DevInstance.BlazorToolkit" Version="10.8.0" />
+	  <PackageReference Include="DevInstance.WebServiceToolkit.Common" Version="10.4.1" />
 	  <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
   </ItemGroup>
 

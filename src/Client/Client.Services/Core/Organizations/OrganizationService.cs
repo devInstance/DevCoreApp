@@ -38,7 +38,7 @@ public class OrganizationService : ApiServiceBase, IOrganizationService
         var api = Api<OrganizationItem>("api/organizations").Post(item);
         if (!string.IsNullOrEmpty(parentPublicId))
         {
-            api = api.Parameter("parentId", Segment(parentPublicId));
+            api = api.Parameter("parentId", parentPublicId);
         }
         return CallAsync(() => api.ExecuteAsync());
     }
@@ -51,5 +51,5 @@ public class OrganizationService : ApiServiceBase, IOrganizationService
 
     public Task<ServiceActionResult<OrganizationItem>> MoveAsync(string publicId, string newParentPublicId) =>
         CallAsync(() => Api<OrganizationItem>($"api/organizations/{Segment(publicId)}/move")
-            .Post<object?>(null).Parameter("parentId", Segment(newParentPublicId)).ExecuteAsync());
+            .Post<object?>(null).Parameter("parentId", newParentPublicId).ExecuteAsync());
 }

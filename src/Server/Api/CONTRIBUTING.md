@@ -158,7 +158,8 @@ public class ApiKeyAdminService : ApiServiceBase, IApiKeyAdminService
 ```
 
 - `CallAsync` turns the response, or the server's `WebServiceError`, into a `ServiceActionResult<T>`.
-- Query strings go through `.Query(model)`, and path values through `Segment(id)`. Both escape the
+- Query strings go through `.Query(model)`, and values inside a URL string through `Segment(id)`. Pass plain values to
+  `.Parameter()`: BlazorToolkit encodes them. Both escape the
   value, and `.Query` also formats it invariantly.
 - Dates the user typed are local: convert them with `ILocalTimeService.ToUtc` **here**, before
   sending.

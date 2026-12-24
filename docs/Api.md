@@ -93,7 +93,7 @@ Query parameters bind to `[QueryModel]` classes deriving from `ListQuery`:
 
 Feature queries (`AuditLogQuery`, `JobQuery`, `EmailLogQuery`, `OrganizationQuery`,
 `SettingQuery`) add their own filters. Clients build the query string with `.Query(model)` from
-`ApiQueryExtensions`, which escapes values and formats them invariantly. Never hand-build
+`ApiQueryExtensions`, which formats values invariantly; BlazorToolkit encodes them. Never hand-build
 `Parameter(...)` strings.
 
 IDs in routes are always `PublicId`s. The Guid primary key never leaves the server.

@@ -7,7 +7,7 @@ scope:
   - Client.Services.Core.Organizations.OrganizationService
   - Client.Services.Tests.Core.ApiQueryExtensionsTests
   - package versions in every csproj
-status: pending   # pending | applied
+status: applied
 related:
   - https://github.com/devInstance/BlazorToolkit/blob/master/docs/upgrading-to-10.8.md
 ---

@@ -22,7 +22,7 @@
 	  <ProjectReference Include="..\Storage\Local\StorageProcessor.Local.csproj" />
 	  <ProjectReference Include="..\Storage\S3\StorageProcessor.S3.csproj" />
 
-	  <PackageReference Include="DevInstance.BlazorToolkit" Version="10.7.1" />
+	  <PackageReference Include="DevInstance.BlazorToolkit" Version="10.8.0" />
 	  <!-- Transitive pin: IdentityModel.Tokens 8.25.0 brings Microsoft.Bcl.Cryptography 10.0.2, which has a
 	       high-severity advisory (GHSA-jhxf-6qff-p2jg). Drop once IdentityModel moves on. -->
 	  <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
@@ -33,7 +33,7 @@
 	  <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
 	  <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
 
-	  <PackageReference Include="DevInstance.WebServiceToolkit" Version="10.3.2" />
+	  <PackageReference Include="DevInstance.WebServiceToolkit" Version="10.3.4" />
 
 	  <PackageReference Include="CsvHelper" Version="34.0.0" />
 	  <PackageReference Include="ClosedXML" Version="0.104.*" />

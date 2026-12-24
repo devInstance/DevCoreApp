@@ -16,7 +16,7 @@ public class GridProfileService : ApiServiceBase, IGridProfileService
 
     public Task<ServiceActionResult<GridProfileItem?>> GetAsync(string gridName, string profileName = "Default") =>
         CallAsync<GridProfileItem?>(() => Api<GridProfileItem>($"api/grid-profiles/{Segment(gridName)}")
-            .Get().Parameter("profileName", Segment(profileName)).ExecuteAsync());
+            .Get().Parameter("profileName", profileName).ExecuteAsync());
 
     public Task<ServiceActionResult<GridProfileItem>> SaveAsync(GridProfileItem item) =>
         CallAsync(() => Api<GridProfileItem>("api/grid-profiles").Put(item).ExecuteAsync());

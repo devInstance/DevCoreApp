@@ -21,7 +21,7 @@ public class ApiQueryExtensionsTests
 
         Assert.Contains("top=10", uri);
         Assert.Contains("page=2", uri);
-        Assert.Contains("sortBy=-CreateDate,Name", uri);
+        Assert.Contains("sortBy=-CreateDate%2CName", uri);
         Assert.Contains("search=a%26b%20c", uri);
     }
 
@@ -53,7 +53,7 @@ public class ApiQueryExtensionsTests
     {
         var local = new DateTime(2026, 1, 15, 9, 0, 0, DateTimeKind.Local);
 
-        var formatted = Uri.UnescapeDataString(ApiQueryExtensions.Format(local)!);
+        var formatted = ApiQueryExtensions.Format(local);
 
         Assert.Equal(local.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'"), formatted);
     }

@@ -637,11 +637,11 @@ whole block when a package is upgraded.
 | `new ProductQuery(db)` in a service | `await using var repo = RepositoryFactory.Create();` then `repo.Get{Entity}Query(...)` |
 | A list class per entity, `CreateList<TList, T>` | `PagedList<T>` and `PagedList.Create(...)` from `Shared.Model/Core/Common` |
 | Query model with `SortBy` + `Asc`; client `.Top()/.Page()/.Sort()` | Derive from `ListQuery` (`sortBy=-CreateDate,Name`, no `asc`) and pass it with `.Query(model)` |
-| `Uri.EscapeDataString` on `.Query(model)` strings | Not needed: use the `Query` extension in `Client.Services/Core/Api`, which encodes. Don't import `DevInstance.BlazorToolkit.Http.Extensions` next to it |
+| The library's `.Query(model)` | Use the `Query` extension in `Client.Services/Core/Api`: it formats dates (UTC) and names the way this API expects. Don't import `DevInstance.BlazorToolkit.Http.Extensions` next to it |
 | One `IApiContext<T>` registration per model, injected | Client services derive from `ApiServiceBase` and use `CallAsync(() => Api<T>("api/...")...)` |
 | Pages inherit `ServiceExecutionHostComponent` | Pages take `[CascadingParameter] IServiceExecutionHost Host` from the layout and call `Host.ServiceReadAsync(...)` / `Host.ServiceSubmitAsync(...)` |
 
-<!-- BEGIN DevInstance.BlazorToolkit (10.7.x) agent instructions
+<!-- BEGIN DevInstance.BlazorToolkit (10.8.x) agent instructions
      Copy everything from this line to the END marker into the consuming app's AGENTS.md or CLAUDE.md.
      When updating, replace the whole block. Source: https://github.com/devInstance/BlazorToolkit/blob/master/docs/agent-instructions.md -->
 
@@ -706,7 +706,7 @@ public class TodoService(IApiContext<TodoItem> api) : ITodoService
         {
             var request = api.Get().Top(top).Page(page).Sort("title", true); // ?top=&page=&sortBy=&asc=
             if (!string.IsNullOrEmpty(search))
-                request = request.Search(Uri.EscapeDataString(search));
+                request = request.Search(search);
             return await request.ExecuteAsync<TodoList>();
         });
 
@@ -724,8 +724,8 @@ public class TodoService(IApiContext<TodoItem> api) : ITodoService
 }
 ```
 
-- `ExecuteAsync()` reads the response as `T`, `ExecuteAsync<O>()` as `O`. **Every endpoint, including PUT and DELETE, must return a JSON body of that type**: an empty response (204) is reported as a failure.
-- Path segments and query values are **not** URL-encoded. Apply `Uri.EscapeDataString` to free text, including string properties passed through `.Query(model)`.
+- `ExecuteAsync()` reads the response as `T`, `ExecuteAsync<O>()` as `O`. A successful response without a body (204) gives `default`, so `ExecuteAsync<bool>()` gives `false`. Any other body must be JSON of that type.
+- `Path`, ids in `Get`/`Put`/`Delete`, and parameter names and values are URL-encoded for you (since 10.8.0). Pass plain values: calling `Uri.EscapeDataString` encodes them twice. `Path("a/b")` is one segment; use `Path("a").Path("b")`. URLs passed to `Create`, `CreateDefault` and `Url` are **not** encoded.
 - Add other parameters with `.Path("x")`, `.Parameter("name", value)`, or `.Query(model)`. `.Query` skips nulls and empty strings, comma-joins arrays, and uses property names as they are unless marked `[QueryName("x")]` (`DevInstance.WebServiceToolkit.Http.Query`). Adding the same parameter twice throws.
 - Start every request with `Get`/`Post`/`Put`/`Delete`. A context holds one request at a time, so don't run parallel requests on the same instance.
 - `.Fragment()` is not implemented and throws.
@@ -897,7 +897,7 @@ public class ProductListParams // ?top=10&page=0&search=blue&sortBy=Price&asc=fa
 ```
 
 - `Top`, `Page`, `Search`, `SortBy`, `Asc` are the parameters BlazorToolkit's `.Top()`, `.Page()`, `.Search()`, `.Sort()` send. Keep these names. Matching ignores case; `[QueryName("x")]` renames a parameter.
-- The `[DefaultValue]` literal must match the property type. `[DefaultValue(10)]` on a `decimal` property makes every request without that parameter fail with a 500; use a property initializer (`= 10m`) there.
+- `[DefaultValue]` is converted to the property type, so `[DefaultValue(10)]` works on a `decimal` (since 10.3.4; before that it caused a 500). A property initializer works too.
 - Supported: string, bool, int, long, decimal, double, Guid, DateTime, DateOnly (`yyyy-MM-dd`), TimeOnly, enums, their nullable forms, and arrays/`List<T>` of them. No nested objects.
 
 ### Service
@@ -954,7 +954,7 @@ public class ProductService(CatalogDbContext db) : IProductService
 - `ProductQuery` is a class you write per entity. It implements `IModelQuery<Product, ProductQuery>` (`CreateNew`, `AddAsync`, `UpdateAsync`, `RemoveAsync`, `Clone`), `IQPageable<ProductQuery>` (`Skip`, `Take`), `IQSearchable<ProductQuery>` (`ByPublicId`, `Search`) and `IQSortable<ProductQuery>` (`SortBy`, `SortedBy`, `IsAsc`), from `DevInstance.WebServiceToolkit.Database.Queries`. The package has no implementation and no execution methods: add `CountAsync`, `ToArrayAsync`, `FirstOrDefaultAsync` and filters yourself. Copy the shape from step 5 of USAGE.md.
 - Query methods modify the instance. `Clone()` before counting and paging.
 - `CreateList` doesn't page, sort or search; it only fills the envelope. Always pass `totalCount`, `top` and `page`, or it reports one page. Pass `sortOrder` and `search` too, or they are set to null.
-- With no results, `CreateList` returns `Page = -1` and `PagesCount = 0`. Don't send that `Page` back as the next request's page.
+- With no results, `CreateList` returns `Page = 0` and `PagesCount = 0` (Common before 10.4.1 returned `Page = -1`).
 - Don't use `useSearchMarkup: true`: it writes `<mark>` tags into the item objects, including tracked EF entities. For highlights implement `IModelListHighlights` on the list class (USAGE.md, step 9).
 
 ### Controller
