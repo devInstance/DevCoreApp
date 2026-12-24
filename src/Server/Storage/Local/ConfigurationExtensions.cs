@@ -14,7 +14,8 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local
             var storageConfig = new StorageConfiguration
             {
                 Provider = "Local",
-                BasePath = configuration["StorageConfiguration:BasePath"] ?? Path.Combine(Directory.GetCurrentDirectory(), "storage"),
+                // Default: outside wwwroot, so uploads are never served as static files.
+                BasePath = configuration["StorageConfiguration:BasePath"] ?? Path.Combine(Directory.GetCurrentDirectory(), "App_Data", "file-storage"),
                 BaseUrl = configuration["StorageConfiguration:BaseUrl"]
             };
             services.AddScoped<IFileStorageProvider>(x => new LocalFileStorageProvider(storageConfig));

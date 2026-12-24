@@ -43,7 +43,7 @@ public class AuthService : IAuthService
             return ServiceActionResult<bool>.Failed(response?.ErrorMessage ?? "Invalid email or password.");
         }
 
-        await store.SetAsync(TokenRefresher.ToTokens(response), signIn: true);
+        await store.SetAsync(TokenRefresher.ToTokens(response) with { SessionOnly = !request.RememberMe }, signIn: true);
         return ServiceActionResult<bool>.OK(true);
     }
 

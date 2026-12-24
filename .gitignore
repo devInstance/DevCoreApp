@@ -130,6 +130,7 @@ AutoTest.Net/
 
 # File storage uploads
 **/wwwroot/file-storage/
+**/App_Data/
 
 # Installshield output folder
 [Ee]xpress/

@@ -57,6 +57,9 @@
     <Project Path="tests/Server/Api/Api.Tests.csproj">
       <BuildType Solution="ServiceMocks|*" Project="Debug" />
     </Project>
+    <Project Path="tests/Server/Integration/Integration.Tests.csproj">
+      <BuildType Solution="ServiceMocks|*" Project="Debug" />
+    </Project>
     <Project Path="tests/Shared/TestUtils/TestUtils.csproj">
       <BuildType Solution="ServiceMocks|*" Project="Debug" />
     </Project>

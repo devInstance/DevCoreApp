@@ -102,12 +102,10 @@ public class OrganizationStampInterceptorTests
     }
 
     [Fact]
-    public async Task BackgroundTask_IsAllowedThroughUnscoped()
+    public async Task BackgroundTask_WithoutOrganization_IsRefused()
     {
-        // BackgroundTask rows are built in a reset scope with no ambient organization. Guarding
-        // them would fail unauthenticated confirmation/reset mail outright rather than merely hide
-        // a job row, so they are exempt. BackgroundWorker assigns the organization when the
-        // submitter supplied one.
+        // No type is exempt: BackgroundWorker resolves the root organization for tasks submitted
+        // before sign-in, so an unscoped row here is a bug.
         _operationContext.PrimaryOrganizationId = null;
         _operationContext.VisibleOrganizationIds = new HashSet<Guid>();
 
@@ -124,9 +122,7 @@ public class OrganizationStampInterceptorTests
             UpdateDate = DateTime.UtcNow
         });
 
-        await ctx.SaveChangesAsync();
-
-        var saved = await ctx.BackgroundTasks.SingleAsync();
-        Assert.Equal(Guid.Empty, saved.OrganizationId);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => ctx.SaveChangesAsync());
+        Assert.Contains(nameof(BackgroundTask), ex.Message);
     }
 }

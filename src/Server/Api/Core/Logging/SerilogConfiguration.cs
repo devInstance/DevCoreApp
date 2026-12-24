@@ -44,7 +44,7 @@ public static class SerilogConfiguration
                 var columnWriters = new Dictionary<string, ColumnWriterBase>
                 {
                     { "Id", new IdAutoIncrementColumnWriter() },
-                    { "Timestamp", new TimestampColumnWriter(NpgsqlDbType.TimestampTz) },
+                    { "Timestamp", new UtcTimestampColumnWriter() },
                     { "Level", new LevelColumnWriter(true, NpgsqlDbType.Text) },
                     { "Message", new RenderedMessageColumnWriter(NpgsqlDbType.Text) },
                     { "Exception", new ExceptionColumnWriter(NpgsqlDbType.Text) },

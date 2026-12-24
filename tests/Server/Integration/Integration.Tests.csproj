@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      Tests against a real PostgreSQL server (no EF in-memory provider). Each test class gets its own
+      throwaway database; without a server every test is skipped. Connection: env DEVCOREAPP_TEST_PG (a
+      login allowed to CREATE DATABASE), default the PostgresConnection of the Api's appsettings.json.
+      See Infrastructure/PostgresDatabase.cs.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AssemblyName>DevInstance.DevCoreApp.Integration.Tests</AssemblyName>
+        <RootNamespace>DevInstance.DevCoreApp.Integration.Tests</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <Configurations>Debug;Release;ServiceMocks</Configurations>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.3.0" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="xunit.v3" Version="3.2.2" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="..\..\..\src\Server\Api\appsettings.json" Link="api-appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\..\src\Server\Services\DevCoreApp.Server.Services.csproj" />
+      <ProjectReference Include="..\..\..\src\Server\Database\Postgres\Postgres.csproj" />
+      <ProjectReference Include="..\..\Shared\TestUtils\TestUtils.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -5,7 +5,7 @@ scope:
   - Server.Database.Core.Models.BackgroundTasks.BackgroundTask
   - Server.Database.Core.ApplicationDbContext   # BackgroundTask relationships
   - Server.Services.Core.Background.BackgroundWorker
-status: pending
+status: applied
 related:
   - NoCrast #1260 (docs/Net10MigrationPlan.md, Phase 7b-2)
 ---

@@ -10,7 +10,7 @@ scope:
   - Server.Services.Core.Authentication.JwtAuthService
   - Shared.Model.Core.Authentication.JwtSettings
   - Shared.Model.Core.Authentication.JwtLoginRequest
-status: pending
+status: applied
 related:
   - NoCrast #1345 (Re-login behavior)
   - ThreadIQ #1335 (Stay logged in for 7 days): the same fixes, made there first without an outbound note

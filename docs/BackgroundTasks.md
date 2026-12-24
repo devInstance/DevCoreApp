@@ -76,9 +76,12 @@ public class BackgroundTask : DatabaseObject, IOrganizationScoped
     public DateTime? StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     public string? CronExpression { get; set; }
-    public Guid CreatedById { get; set; }
+    public Guid? CreatedById { get; set; }
 }
 ```
+
+Every task belongs to an organization: the submitter's (`BackgroundRequestItem.OrganizationId`), or the root one for mail
+sent before anyone is signed in. `CreatedById` is null when the submitter is unknown.
 
 ### Field meanings
 
@@ -113,7 +116,7 @@ Each attempt log records:
 `ApplicationDbContext` configures:
 
 - `Payload` as `jsonb`
-- FK to `CreatedBy`
+- optional FK to `CreatedBy`
 - FK to `Organization`
 - indexes on:
   - `Status`

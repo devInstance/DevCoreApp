@@ -32,8 +32,9 @@ public class BackgroundTask : DatabaseObject, IOrganizationScoped
 
     public string? CronExpression { get; set; }
 
-    public Guid CreatedById { get; set; }
-    public UserProfile CreatedBy { get; set; }
+    /// <summary>The user who queued the task; null when nobody was signed in or the submitter is unknown.</summary>
+    public Guid? CreatedById { get; set; }
+    public UserProfile? CreatedBy { get; set; }
 
     public Organization Organization { get; set; }
 }

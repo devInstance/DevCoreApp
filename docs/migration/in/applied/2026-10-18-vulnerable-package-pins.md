@@ -3,7 +3,7 @@ origin: NoCrast
 targets: [DevCoreApp]
 scope:
   - "*.csproj"   # package versions in Server.Api, Client.*, Email.MailKit
-status: pending
+status: applied
 related:
   - NoCrast #1260 (docs/Net10MigrationPlan.md, Phase 1)
 ---

@@ -44,6 +44,11 @@
                         <ValidationMessage For="() => Input.Password" class="text-danger" />
                     </div>
 
+                    <div class="form-check mb-3">
+                        <InputCheckbox @bind-Value="Input.RememberMe" id="remember-me" class="form-check-input" />
+                        <label class="form-check-label" for="remember-me">Stay logged in</label>
+                    </div>
+
                     <button type="submit" class="w-100 btn btn-primary mb-3" disabled="@Host.InProgress">
                         @if (Host.InProgress)
                         {

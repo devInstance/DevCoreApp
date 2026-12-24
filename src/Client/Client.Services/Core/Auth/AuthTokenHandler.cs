@@ -32,7 +32,8 @@ public sealed class AuthTokenHandler : DelegatingHandler
         var accessToken = tokens.AccessToken;
         if (tokens.ExpiresAtUtc - RefreshMargin <= DateTime.UtcNow)
         {
-            accessToken = await refresher.RefreshAsync(accessToken);
+            // Send the old token anyway: the request fails on its own terms and the session survives.
+            accessToken = await refresher.RefreshAsync(accessToken) ?? store.Current?.AccessToken;
         }
 
         // The body may have to be sent twice; buffer it before the first attempt consumes it.
@@ -51,6 +52,17 @@ public sealed class AuthTokenHandler : DelegatingHandler
         var refreshed = await refresher.RefreshAsync(accessToken);
         if (refreshed == null)
         {
+            // The session is still stored, so the server could not be reached. A 401 would send the
+            // page to the login screen; report the outage instead and let the user try again.
+            if (store.Current != null)
+            {
+                response.Dispose();
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                {
+                    RequestMessage = request,
+                    ReasonPhrase = "The server could not be reached. Try again."
+                };
+            }
             return response;
         }
 

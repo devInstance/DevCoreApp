@@ -5,6 +5,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
 using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.LogScope;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -71,11 +72,34 @@ public class BackgroundWorker : BackgroundService, IBackgroundWorker
         task.MaxRetries = GetMaxRetries(item.RequestType);
         task.ScheduledAt = DateTime.UtcNow;
         task.ResultReference = ExtractResultReference(item);
-        task.OrganizationId = item.OrganizationId ?? Guid.Empty;
+        task.OrganizationId = await ResolveOrganizationAsync(repository, item);
 
         await query.AddAsync(task);
 
         _taskWorker.Enqueue(task.Id);
+    }
+
+    /// <summary>
+    /// Every task belongs to an organization: the submitter's, or the root one when the submission has
+    /// none (password-reset and confirmation mail, sent before anyone is signed in).
+    /// </summary>
+    private static async Task<Guid> ResolveOrganizationAsync(IQueryRepository repository, BackgroundRequestItem item)
+    {
+        if (item.OrganizationId is { } organizationId && organizationId != Guid.Empty)
+        {
+            return organizationId;
+        }
+
+        var root = await repository.GetOrganizationsQuery(null!)
+            .ByParentId(null)
+            .Select()
+            .OrderBy(o => o.SortOrder)
+            .ThenBy(o => o.CreateDate)
+            .Select(o => (Guid?)o.Id)
+            .FirstOrDefaultAsync();
+
+        return root ?? throw new InvalidOperationException(
+            "Cannot queue a background task: no root organization exists. OrganizationDataSeeder creates one at startup.");
     }
 
     public void Submit(BackgroundRequestItem item)

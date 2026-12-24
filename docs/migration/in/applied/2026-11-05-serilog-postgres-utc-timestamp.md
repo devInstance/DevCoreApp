@@ -3,7 +3,7 @@ origin: NoCrast
 targets: [DevCoreApp]
 scope:
   - Server.Api.Core.Logging.SerilogConfiguration
-status: pending
+status: applied
 related:
   - NoCrast #1260 (docs/Net10MigrationPlan.md, Phase 7a)
 ---

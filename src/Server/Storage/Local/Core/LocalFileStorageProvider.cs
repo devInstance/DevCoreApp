@@ -7,17 +7,24 @@ using DevInstance.DevCoreApp.Server.StorageProcessor.Core;
 
 namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local.Core
 {
+    /// <summary>
+    /// Stores files on the local disk under <see cref="StorageConfiguration.BasePath"/>.
+    /// Keep that folder outside <c>wwwroot</c>: anything under the web root is served by the
+    /// static-file middleware to anyone, bypassing <c>/api/files</c> authorization.
+    /// </summary>
     public class LocalFileStorageProvider : IFileStorageProvider
     {
         private readonly StorageConfiguration _config;
+        private readonly string _root;
 
         public LocalFileStorageProvider(StorageConfiguration config)
         {
             _config = config;
+            _root = Path.GetFullPath(_config.BasePath);
 
-            if (!Directory.Exists(_config.BasePath))
+            if (!Directory.Exists(_root))
             {
-                Directory.CreateDirectory(_config.BasePath);
+                Directory.CreateDirectory(_root);
             }
         }
 
@@ -25,19 +32,11 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local.Core
         {
             try
             {
-                var storagePath = Path.Combine(
-                    DateTime.UtcNow.ToString("yyyy/MM/dd"),
-                    $"{Guid.NewGuid():N}_{fileName}");
+                var storagePath = StoragePathBuilder.NewPath(fileName, DateTime.UtcNow);
+                var fullPath = ResolveFullPath(storagePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
-                var fullPath = Path.Combine(_config.BasePath, storagePath);
-                var directory = Path.GetDirectoryName(fullPath)!;
-
-                if (!Directory.Exists(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                using var fileStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write);
+                using var fileStream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write);
                 await stream.CopyToAsync(fileStream, ct);
 
                 return new FileUploadResult
@@ -59,7 +58,7 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local.Core
 
         public Task<Stream> DownloadAsync(string storagePath, CancellationToken ct = default)
         {
-            var fullPath = Path.Combine(_config.BasePath, storagePath);
+            var fullPath = ResolveFullPath(storagePath);
 
             if (!File.Exists(fullPath))
             {
@@ -72,7 +71,7 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local.Core
 
         public Task DeleteAsync(string storagePath, CancellationToken ct = default)
         {
-            var fullPath = Path.Combine(_config.BasePath, storagePath);
+            var fullPath = ResolveFullPath(storagePath);
 
             if (File.Exists(fullPath))
             {
@@ -84,19 +83,40 @@ namespace DevInstance.DevCoreApp.Server.StorageProcessor.Local.Core
 
         public Task<string> GetUrlAsync(string storagePath, TimeSpan? expiry = null, CancellationToken ct = default)
         {
+            var normalized = StoragePathBuilder.Normalize(storagePath);
+
             if (string.IsNullOrEmpty(_config.BaseUrl))
             {
-                return Task.FromResult(storagePath);
+                return Task.FromResult(normalized);
             }
 
-            var url = $"{_config.BaseUrl.TrimEnd('/')}/{storagePath.Replace('\\', '/')}";
+            var url = $"{_config.BaseUrl.TrimEnd('/')}/{normalized}";
             return Task.FromResult(url);
         }
 
         public Task<bool> ExistsAsync(string storagePath, CancellationToken ct = default)
         {
-            var fullPath = Path.Combine(_config.BasePath, storagePath);
+            var fullPath = ResolveFullPath(storagePath);
             return Task.FromResult(File.Exists(fullPath));
+        }
+
+        /// <summary>
+        /// Maps a stored ('/'- or legacy '\'-separated) path onto the OS path under the root, and
+        /// refuses any path that would resolve outside it.
+        /// </summary>
+        private string ResolveFullPath(string storagePath)
+        {
+            var segments = StoragePathBuilder.Normalize(storagePath)
+                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var fullPath = Path.GetFullPath(Path.Combine(_root, Path.Combine(segments)));
+
+            var rootWithSeparator = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(rootWithSeparator, StringComparison.Ordinal))
+            {
+                throw new UnauthorizedAccessException($"Storage path '{storagePath}' resolves outside the storage root.");
+            }
+
+            return fullPath;
         }
     }
 }

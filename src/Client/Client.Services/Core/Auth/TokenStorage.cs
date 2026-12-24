@@ -23,11 +23,16 @@ public sealed class BrowserTokenStorage : ITokenStorage
 
     public BrowserTokenStorage(IJSRuntime js) => this.js = js;
 
-    public async Task<AuthTokens?> LoadAsync()
+    private const string Persistent = "localStorage";
+    private const string Session = "sessionStorage";
+
+    public async Task<AuthTokens?> LoadAsync() => await LoadAsync(Persistent) ?? await LoadAsync(Session);
+
+    private async Task<AuthTokens?> LoadAsync(string area)
     {
         try
         {
-            var json = await js.InvokeAsync<string?>("localStorage.getItem", Key);
+            var json = await js.InvokeAsync<string?>($"{area}.getItem", Key);
             return string.IsNullOrEmpty(json) ? null : JsonSerializer.Deserialize<AuthTokens>(json);
         }
         catch (JsonException)
@@ -37,9 +42,15 @@ public sealed class BrowserTokenStorage : ITokenStorage
         }
     }
 
-    public async Task SaveAsync(AuthTokens tokens) =>
-        await js.InvokeVoidAsync("localStorage.setItem", Key, JsonSerializer.Serialize(tokens));
+    public async Task SaveAsync(AuthTokens tokens)
+    {
+        await js.InvokeVoidAsync($"{(tokens.SessionOnly ? Session : Persistent)}.setItem", Key, JsonSerializer.Serialize(tokens));
+        await js.InvokeVoidAsync($"{(tokens.SessionOnly ? Persistent : Session)}.removeItem", Key);
+    }
 
-    public async Task ClearAsync() =>
-        await js.InvokeVoidAsync("localStorage.removeItem", Key);
+    public async Task ClearAsync()
+    {
+        await js.InvokeVoidAsync($"{Persistent}.removeItem", Key);
+        await js.InvokeVoidAsync($"{Session}.removeItem", Key);
+    }
 }

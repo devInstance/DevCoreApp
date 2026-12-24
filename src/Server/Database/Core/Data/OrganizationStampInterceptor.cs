@@ -1,9 +1,7 @@
-using DevInstance.DevCoreApp.Server.Database.Core.Models.BackgroundTasks;
 using DevInstance.DevCoreApp.Server.Database.Core.Models.Base;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -35,20 +33,6 @@ namespace DevInstance.DevCoreApp.Server.Database.Core.Data;
 /// </summary>
 public class OrganizationStampInterceptor : SaveChangesInterceptor
 {
-    /// <summary>
-    /// Types allowed to insert with an unresolved organization.
-    /// <para>
-    /// <see cref="BackgroundTask"/> rows are built inside a fresh DI scope whose operation context
-    /// has been reset, so no ambient organization exists at insert time. <c>BackgroundWorker</c>
-    /// carries the submitter's organization on <c>BackgroundRequestItem.OrganizationId</c> and
-    /// assigns it explicitly where the caller supplied one; submissions that genuinely have no
-    /// organization (account confirmation and password-reset mail sent from unauthenticated flows)
-    /// still write <see cref="Guid.Empty"/>. Guarding those here would fail the email outright
-    /// rather than merely hide a job row, so they are permitted through.
-    /// </para>
-    /// </summary>
-    private static readonly HashSet<Type> UnscopedInsertsAllowed = new() { typeof(BackgroundTask) };
-
     private readonly IOperationContext _operationContext;
 
     public OrganizationStampInterceptor(IOperationContext operationContext)
@@ -89,9 +73,6 @@ public class OrganizationStampInterceptor : SaveChangesInterceptor
                 continue;
 
             if (entry.Entity.OrganizationId != Guid.Empty)
-                continue;
-
-            if (UnscopedInsertsAllowed.Contains(entry.Metadata.ClrType))
                 continue;
 
             // ClrType.Name rather than GetTableName(): the latter is a relational-only extension

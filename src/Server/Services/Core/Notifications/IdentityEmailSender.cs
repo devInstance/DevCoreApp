@@ -67,8 +67,8 @@ public class IdentityEmailSender : IEmailSender<ApplicationUser>
         };
 
         // No OrganizationId: this sender is a singleton serving unauthenticated Identity flows
-        // (confirmation, password reset), where no organization context exists. The task row is
-        // written unscoped — see BackgroundRequestItem.OrganizationId.
+        // (confirmation, password reset), where no organization context exists. The task goes
+        // to the root organization — see BackgroundRequestItem.OrganizationId.
         _backgroundWorker.Submit(new BackgroundRequestItem
         {
             RequestType = BackgroundRequestType.SendEmail,

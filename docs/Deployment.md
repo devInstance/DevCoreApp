@@ -79,7 +79,7 @@ Pass them as environment variables (`Section__Key`). Never commit real values.
 | `App__BaseUrl` | Always in production | Public address, used in links that background jobs send |
 | `ReverseProxy__KnownNetworks__0` | Behind a proxy | The proxy's network. Without it, redirects loop and logs show the proxy's IP |
 | `EmailConfiguration__*` | For email | `Provider` is `MailKit` or `Ses`; see [AmazonSes.md](AmazonSes.md) |
-| `StorageConfiguration__BasePath` | Always | **Set an absolute path outside `wwwroot`.** The current default can be read without signing in |
+| `StorageConfiguration__BasePath` | Always | **Set an absolute path outside `wwwroot`** and outside the app folder, or a deploy can remove the files. Not used with `Provider` = `S3` |
 | `HealthEndpoints__ReadySharedSecret` | For monitoring | Sent as the `X-Health-Key` header |
 | `Notifications__RealTime` | Optional | `false` if the host cannot hold WebSocket connections |
 
@@ -269,7 +269,7 @@ Every error response carries a correlation id. Search for it in `ApplicationLogs
 | No email arrives | Open `/admin/email-log`. No entry: the request failed. Stuck as queued: the worker is not running or the task was not saved (D1). Failed: the entry has the reason |
 | Everyone was signed out | The JWT secret changed |
 | Reset links fail after a deploy | Data-protection keys were not kept |
-| `ApplicationLogs` is empty | The server is not on UTC (D5), or the table does not exist |
+| `ApplicationLogs` is empty | The table does not exist, or, in a fork without the UTC fix (D5), the server is not on UTC |
 | Files missing after a deploy (B) | Uploads were inside the site folder |
 | No live notifications | WebSockets are blocked. The feature works again after enabling them, or set `Notifications__RealTime` to `false` |
 
@@ -322,9 +322,5 @@ SES provider are in place. Before a production deployment straight from DevCoreA
 
 | Gap | Effect | Task |
 |---|---|---|
-| Background tasks cannot be saved | No queued email | D1 |
-| Packages with known vulnerabilities | Security risk | D2 |
-| Uploads are public by default | Security risk; set `BasePath` until fixed | D3 |
-| S3 provider is a stub | Files stay on local disk | D3 |
 | Data-protection keys are not kept | Reset links break after a container deploy | D6 |
 | Deployment files are only in the forks | Copy them and change the product name | D7, D8 |

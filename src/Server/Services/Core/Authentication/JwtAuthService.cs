@@ -74,7 +74,11 @@ public class JwtAuthService : IJwtAuthService
         var roles = await _userManager.GetRolesAsync(user);
         var expiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpirationMinutes);
         var accessToken = GenerateAccessToken(user, roles, expiresAt);
-        var refreshToken = await CreateRefreshTokenAsync(repo, user.Id, ipAddress);
+        // "Stay logged in" picks the refresh token's lifetime.
+        var refreshLifetime = request.RememberMe
+            ? TimeSpan.FromDays(_jwtSettings.RefreshTokenExpirationDays)
+            : TimeSpan.FromHours(_jwtSettings.SessionRefreshTokenExpirationHours);
+        var refreshToken = await CreateRefreshTokenAsync(repo, user.Id, ipAddress, refreshLifetime);
 
         user.LastLoginAt = DateTime.UtcNow;
         await _userManager.UpdateAsync(user);
@@ -106,6 +110,17 @@ public class JwtAuthService : IJwtAuthService
             l.I("Refresh failed: token not found");
             return ServiceActionResult<JwtLoginResponse>.OK(
                 JwtLoginResponse.Failure("Invalid refresh token."));
+        }
+
+        // Two tabs refreshing at once is a race, not theft: both send the same refresh token and the
+        // second arrives just after the first rotated it. Refuse it (the tab then picks up the other
+        // tab's new tokens) without ending every session.
+        if (storedToken.IsRevoked && storedToken.ReplacedByTokenHash != null
+            && storedToken.RevokedAt >= DateTime.UtcNow.AddSeconds(-_jwtSettings.RefreshTokenReuseGraceSeconds))
+        {
+            l.I($"Refresh token of user {storedToken.UserId} reused right after its rotation; refused without revoking");
+            return ServiceActionResult<JwtLoginResponse>.OK(
+                JwtLoginResponse.Failure("Refresh token was just rotated."));
         }
 
         // Detect reuse of a revoked token — revoke all tokens for the user
@@ -144,7 +159,11 @@ public class JwtAuthService : IJwtAuthService
         var newRefreshToken = refreshTokenQuery.CreateNew();
         newRefreshToken.UserId = storedToken.UserId;
         newRefreshToken.TokenHash = newTokenHash;
-        newRefreshToken.ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
+        // A rotated token keeps its sign-in's lifetime ("Stay logged in"). Sliding: the session ends
+        // after that long without use. Capped, so shortening the setting also applies to old sessions.
+        var lifetime = storedToken.ExpiresAt - storedToken.CreatedAt;
+        var maxLifetime = TimeSpan.FromDays(_jwtSettings.RefreshTokenExpirationDays);
+        newRefreshToken.ExpiresAt = DateTime.UtcNow.Add(lifetime > maxLifetime || lifetime <= TimeSpan.Zero ? maxLifetime : lifetime);
         newRefreshToken.CreatedAt = DateTime.UtcNow;
         newRefreshToken.CreatedByIp = ipAddress;
 
@@ -215,7 +234,7 @@ public class JwtAuthService : IJwtAuthService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    private async Task<string> CreateRefreshTokenAsync(IQueryRepository repo, Guid userId, string? ipAddress)
+    private async Task<string> CreateRefreshTokenAsync(IQueryRepository repo, Guid userId, string? ipAddress, TimeSpan lifetime)
     {
         var rawToken = GenerateSecureToken();
         var tokenHash = HashToken(rawToken);
@@ -224,7 +243,7 @@ public class JwtAuthService : IJwtAuthService
         var refreshToken = refreshTokenQuery.CreateNew();
         refreshToken.UserId = userId;
         refreshToken.TokenHash = tokenHash;
-        refreshToken.ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
+        refreshToken.ExpiresAt = DateTime.UtcNow.Add(lifetime);
         refreshToken.CreatedAt = DateTime.UtcNow;
         refreshToken.CreatedByIp = ipAddress;
 

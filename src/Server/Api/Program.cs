@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core;
 using DevInstance.DevCoreApp.Server.Services.Core.Account;
@@ -28,6 +28,7 @@ using DevInstance.DevCoreApp.Server.Database.SqlServer;
 using DevInstance.DevCoreApp.Server.EmailProcessor.MailKit;
 using DevInstance.DevCoreApp.Server.EmailProcessor.Ses;
 using DevInstance.DevCoreApp.Server.StorageProcessor.Local;
+using DevInstance.DevCoreApp.Server.StorageProcessor.S3;
 using DevInstance.DevCoreApp.Shared.Model.Core.Authentication;
 using DevInstance.DevCoreApp.Shared.Utils.Core;
 using DevInstance.LogScope.Extensions.SerilogLogger;
@@ -211,7 +212,7 @@ public class Program
         builder.Services.AddWasmClientCors(builder.Configuration);
         builder.Services.AddReverseProxySupport(builder.Configuration);
         AddEmailProvider(builder.Services, builder.Configuration);
-        builder.Services.AddLocalFileStorage(builder.Configuration);
+        AddFileStorage(builder.Services, builder.Configuration);
         builder.Services.AddSingleton<IEmailTemplateService, EmailTemplateService>(); //TODO: use webservice toolkit for it
         builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityEmailSender>();
         builder.Services.AddLocalization();
@@ -313,6 +314,28 @@ public class Program
         await app.Services.MigrateAndSeedAsync();
 
         await app.RunAsync();
+    }
+
+    /// <summary>
+    /// Picks the file storage provider from <c>StorageConfiguration:Provider</c>: <c>Local</c>
+    /// (default — disk under <c>BasePath</c>) or <c>S3</c> (a bucket; see <c>AddS3FileStorage</c>).
+    /// </summary>
+    private static void AddFileStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        var provider = configuration["StorageConfiguration:Provider"] ?? "Local";
+
+        if (string.Equals(provider, "S3", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddS3FileStorage(configuration);
+        }
+        else if (string.Equals(provider, "Local", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddLocalFileStorage(configuration);
+        }
+        else
+        {
+            throw new InvalidOperationException($"Unknown StorageConfiguration:Provider '{provider}'. Use 'Local' or 'S3'.");
+        }
     }
 
     /// <summary>

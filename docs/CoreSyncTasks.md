@@ -21,20 +21,20 @@ ThreadIQ can apply today.
 
 ## Phase 1: Fix DevCoreApp bugs
 
-- [ ] **D1. Make background tasks save** (M, migration). Make `CreatedById` optional; it stays empty when nobody is signed in.
+- [x] **D1. Make background tasks save** (M, migration). Make `CreatedById` optional; it stays empty when nobody is signed in.
   Keep `OrganizationId` required: use the caller's organization, otherwise the root one, and throw if neither exists
   (decision 1). NoCrast's `BackgroundWorker` already does this. Remove the `BackgroundTask` exemption from
   `OrganizationStampInterceptor`, and correct the comments and the `CLAUDE.md` paragraph that call unscoped tasks legitimate.
   _Done when:_ a database-backed test submits an email without an organization and the row is saved under the root
   organization, and a password-reset email arrives.
-- [ ] **D2. Update vulnerable packages** (S). Use the versions in the report. NoCrast's document names 10.0.13; that is out
+- [x] **D2. Update vulnerable packages** (S). Use the versions in the report. NoCrast's document names 10.0.13; that is out
   of date, so use 10.0.16. MailKit moves from 4 to 5: compare `MailKitEmailSender` with ThreadIQ's copy.
   _Done when:_ `dotnet list package --vulnerable --include-transitive` is clean for every project, and a test email is sent.
-- [ ] **D3. Secure file storage and add S3** (M). Apply `2026-11-18-storage-path-and-s3-provider`.
+- [x] **D3. Secure file storage and add S3** (M). Apply `2026-11-18-storage-path-and-s3-provider`.
   _Done when:_ an uploaded file is not reachable by its path without signing in, and the storage tests pass.
-- [ ] **D4. Stop random sign-outs, add "Stay logged in"** (M). Apply NoCrast's document, which already includes ThreadIQ's fixes.
+- [x] **D4. Stop random sign-outs, add "Stay logged in"** (M). Apply NoCrast's document, which already includes ThreadIQ's fixes.
   _Done when:_ two open tabs stay signed in past a token refresh, and restarting the server signs nobody out.
-- [ ] **D5. Write log timestamps in UTC** (S). Apply NoCrast's document.
+- [x] **D5. Write log timestamps in UTC** (S). Apply NoCrast's document.
   _Done when:_ `ApplicationLogs` gets rows on a machine that is not on UTC.
 
 ## Phase 2: Make DevCoreApp deployable

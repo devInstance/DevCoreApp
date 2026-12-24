@@ -64,14 +64,17 @@ dotnet test tests/Server/Api/Api.Tests.csproj --filter "FullyQualifiedName~MyTes
   (`<Build … Project="false" />`), so a whole-solution build never compiles it. Build or run with
   `-c ServiceMocks` to type-check mock code. The same holds for the client mocks
   (`mocks/Client/Client.Services.Mocks`, referenced by Desktop in `ServiceMocks`).
-- Three test projects, all xUnit v3: `tests/Server/Database/Core/Core.Tests.csproj` (org query
+- Four test projects, all xUnit v3: `tests/Server/Database/Core/Core.Tests.csproj` (org query
   filter, organization stamping, unit-of-work concurrency, decorators),
   `tests/Server/Api/Api.Tests.csproj` (service tests and the `/api` wire-contract
-  tests; its assembly is named `DevInstance.DevCoreApp.Server.Tests`), and
+  tests; its assembly is named `DevInstance.DevCoreApp.Server.Tests`),
+  `tests/Server/Integration` (services on a real PostgreSQL database built from the migrations: one
+  throwaway database per test class, all skipped without a server; `DEVCOREAPP_TEST_PG` overrides the
+  login), and
   `tests/Client/Client.Services.Tests` (query encoding, local time, JWT handler/refresh, client
   permission policies). Shared fakes (`IScopeManagerMock`, `TimerProviderMock`)
   live in `tests/Shared/TestUtils`. (`tests/Server/WebService`, `tests/Shared/NoCrast.TestUtils`
-  and `src/Client/DevCoreApp.Client` are leftover `bin/obj`-only folders, not projects.) The suite is small (~95 test methods) — a smoke net, not a safety
+  and `src/Client/DevCoreApp.Client` are leftover `bin/obj`-only folders, not projects.) The suite is small (under 200 test methods) — a smoke net, not a safety
   net. Green tests are not evidence a behavior change works; build and exercise the app too.
 - **Database provider is selected at runtime** via `Database:Provider` in `appsettings.json` (`Postgres` — default — or `SqlServer`), with connection strings under `ConnectionStrings:PostgresConnection` / `:SqlServerConnection`. The `Database/` solution folder splits into `Core` (provider-agnostic) plus `Postgres` and `SqlServer` projects. **Each provider owns its own `Migrations/` folder** — a schema change needs a migration in both. **SQL Server migrations are paused**, so for now that means Postgres only: see [SQL Server status](src/Server/Database/ReadMe.md#sql-server-status).
 - On startup the app calls `MigrateAndSeedAsync()`: it applies pending migrations and runs every
@@ -116,11 +119,11 @@ variables or user secrets, never by editing the file for a real deployment.
 | Section | Bound to / read by |
 |---|---|
 | `Database:Provider` + `ConnectionStrings:{Postgres,SqlServer}Connection` | `Program.AddDatabase` — picks the provider at startup |
-| `JwtSettings` | `JwtSettings` — issuer/audience/secret, access + refresh token lifetimes |
+| `JwtSettings` | `JwtSettings` — issuer/audience/secret, access + refresh token lifetimes (with and without "Stay logged in") |
 | `BackgroundTasks` | `BackgroundTaskSettings` — concurrency, polling, retry backoff, stuck-task recovery |
 | `HealthEndpoints` | `HealthEndpointSettings` / `HealthEndpointAccess` — header + shared secret gating `/health/ready` |
 | `EmailConfiguration` | `Program.AddEmailProvider` — `Provider` picks `MailKit` (SMTP, default) or `Ses` (Amazon SES API, AWS-role credentials; [`docs/AmazonSes.md`](docs/AmazonSes.md)) |
-| `StorageConfiguration` | `AddLocalFileStorage(configuration)` — `BasePath` for the local provider |
+| `StorageConfiguration` | `Program.AddFileStorage` — `Provider` picks `Local` (disk, `BasePath`, never under `wwwroot`) or `S3` (`BucketName`, `Region`, AWS-role credentials) |
 | `Serilog` / `Logging` | log level overrides (the sinks themselves are code — see Hosting) |
 
 Anything tunable at *runtime* (storage limits, feature flags) lives in the `Settings` /
@@ -445,8 +448,9 @@ Tenant: "Acme Corp"
 ones built by `IAppDbContextFactory`. On insert it fills `OrganizationId` from
 `IOperationContext.PrimaryOrganizationId` for every `IOrganizationScoped` entity that has none, and
 **throws when no organization can be resolved** instead of writing `Guid.Empty`. A value assigned
-explicitly is left alone (a background job can still write into another org). `BackgroundTask` is
-the one exempt type — unauthenticated flows submit confirmation/reset mail with no organization.
+explicitly is left alone (a background job can still write into another org). No type is
+exempt. `BackgroundWorker` puts a task submitted before sign-in (confirmation or reset mail) in the root
+organization, which `OrganizationDataSeeder` always creates.
 
 Why it is centralized: the **read-side filter is deliberately fail-open** — an empty
 `VisibleOrganizationIds` disables filtering rather than returning nothing, so an unstamped row reads
@@ -529,9 +533,9 @@ connect with a JWT in `?access_token=` (see the `JwtBearerEvents` hook in `Progr
 
 ## File Storage
 
-Provider-based file storage with local disk (default) and S3 (stub). Configuration and usage details: [`src/Server/Storage/FileStorage.md`](src/Server/Storage/FileStorage.md).
+Provider-based file storage with local disk (default) and S3. Configuration and usage details: [`src/Server/Storage/FileStorage.md`](src/Server/Storage/FileStorage.md).
 
-**Quick reference:** Files are uploaded via `IFileService.UploadAsync()`, metadata stored in `FileRecords` table (organization-scoped), physical files stored by `IFileStorageProvider`. Provider is registered in `Program.cs` via `AddLocalFileStorage()`. Runtime limits (max size, allowed types, soft-delete) are managed via the Settings table under the `Storage` category.
+**Quick reference:** Files are uploaded via `IFileService.UploadAsync()`, metadata stored in `FileRecords` table (organization-scoped), physical files stored by `IFileStorageProvider`. `StorageConfiguration:Provider` picks the provider at startup. Runtime limits (max size, allowed types, soft-delete) are managed via the Settings table under the `Storage` category.
 
 ## Exception Handling
 

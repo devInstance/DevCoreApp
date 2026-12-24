@@ -39,14 +39,14 @@ public class MailKitEmailSender : IEmailProvider
 
             await client.AuthenticateAsync(Configuration.UserName, Configuration.Password, ct);
 
-            var response = await client.SendAsync(FormatOptions.Default, mimeMessage, ct);
+            var response = await client.SendAsync(FormatOptions.Default, new global::MailKit.SendRequest(mimeMessage), ct);
 
             await client.DisconnectAsync(true, ct);
 
             return new EmailSendResult
             {
                 Success = true,
-                ProviderId = response
+                ProviderId = response.ResponseText
             };
         }
     }

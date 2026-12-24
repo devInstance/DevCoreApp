@@ -10,7 +10,7 @@ scope:
   - Server.StorageProcessor.S3.ConfigurationExtensions
   - Server.Api.Program
   - Server.Api.appsettings
-status: pending
+status: applied
 related:
   - Tentrie #1315 Linux Support (feature/1315-linux-support)
   - src/Server/Storage/FileStorage.md

@@ -20,12 +20,12 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="DevInstance.BlazorToolkit" Version="10.7.0" />
+		<PackageReference Include="DevInstance.BlazorToolkit" Version="10.7.1" />
 		<PackageReference Include="DevInstance.LogScope.NET" Version="10.1.1" />
-		<PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.14" />
-		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.14" />
-		<PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.14" />
-		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.14" PrivateAssets="all" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.16" />
+		<PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
 	</ItemGroup>
 
 	<!-- Dev-only (DevServers origin map for the standalone dev server); never ship it. Removing it from
