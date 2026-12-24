@@ -10,7 +10,7 @@ scope:
   - Server.Admin.Services.Files.FileService
   - Server.Admin.Services.BaseService
   - Shared.Utils.DateTimeExtensions
-status: pending
+status: applied
 related:
   - docs/migration/in/2026-07-23-tentrie-soft-delete-and-unit-of-work.md
   - src/Server/Database/UnitOfWork.md

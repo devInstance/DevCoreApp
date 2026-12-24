@@ -7,7 +7,7 @@ scope:
   - Server.Admin.Services.Authentication.PermissionClaimsTransformation
   - Server.Database.Core.Data.Queries.CoreQueryRepository
   - Server.Database.Core.Data.IQueryRepository
-status: pending
+status: applied
 related:
   - docs/migration/out/2026-08-05-org-scoping-writes-and-entity-stamping.md
   - src/Server/Database/UnitOfWork.md

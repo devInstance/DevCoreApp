@@ -16,7 +16,7 @@ scope:
   - Shared.Model.Core.Settings.GridProfileItem (GridColumnState)          # + Width, IsGrouped
   - tests Client.Services.Tests Core.HighlightRangeTests                  # using only
   - Client.Desktop Core/UI/Components/HDataGrid.md, docs/Api.md, CLAUDE.md
-status: pending
+status: applied
 related:
   - https://github.com/devInstance/BlazorToolkit (commit 7fc3a90 — "Added HDataGrid to DevInstance.BlazorToolkit.Components (version 10.7.0), ported from ThreadIQ")
   - https://github.com/devInstance/BlazorToolkit/blob/master/docs/components.md

@@ -1,6 +1,6 @@
 ﻿# Cross-Project Migration Workflow
 
-DevCoreApp is a **template**. Downstream products (**ThreadIQ**, **Tentrie**, …) are forks of it. Shared/template code lives under `Core` namespaces/folders; product-specific code lives under `App` (see the "Shared Core vs Product Code" section in the root [`CLAUDE.md`](../../CLAUDE.md)).
+DevCoreApp is a **template**. Downstream products (**ThreadIQ**, **Tentrie**, **NoCrast**, …) are forks of it. Shared/template code lives under `Core` namespaces/folders; product-specific code lives under `App` (see the "Shared Core vs Product Code" section in the root [`CLAUDE.md`](../../CLAUDE.md)).
 
 **Where code lives.** The marker is the first segment under the project root namespace —
 `<ProjectRootNamespace>.Core.<rest>` for shared code, `.App.<feature>` for product code, with
@@ -19,8 +19,14 @@ DevCoreApp is the **hub** and canonical owner of `Core`. Forks are spokes.
 ```
    Tentrie /out ─┐                        ┌─► ThreadIQ /in
                  ├─► DevCoreApp /in ─► apply to canonical Core ─► DevCoreApp /out ─┤
-   ThreadIQ /out ┘                        └─► Tentrie  /in
+   ThreadIQ /out ┤                        ├─► Tentrie  /in
+   NoCrast /out ─┘                        └─► NoCrast  /in
 ```
+
+**NoCrast takes a subset of Core.** It has the host, authentication, background tasks, email and the Desktop client. Leave
+it out of `targets` for documents about permissions, active organizations, API keys, settings, feature flags, audit log,
+webhooks, import/export, SignalR notifications, file storage, the admin UI, the Mobile client or SQL Server, unless it has
+adopted that feature.
 
 Every repo (template + each fork) has the same two folders:
 
@@ -34,6 +40,7 @@ Transport between repos is a manual copy / PR — there is no shared package fee
 1. **Author.** You fix something in `Core` (or spot a needed change). Copy [`_template.md`](_template.md) to `<repo>/docs/migration/out/YYYY-MM-DD-<slug>.md` and fill it in. Set `status: pending`.
 2. **Deliver.** Copy that file into each target repo's `in/` (a fork targets DevCoreApp upstream; DevCoreApp targets every fork). Keep the same filename.
 3. **Apply.** In the receiving repo, implement the change against its `Core` code, then set `status: applied` and move the file to `in/applied/`.
+   A document in the hub's `out/` is `applied` once every target has the change.
 4. **Fan out (hub only).** After DevCoreApp applies an inbound fix to canonical `Core`, author the outbound equivalent(s) in DevCoreApp's `out/` for the remaining forks and repeat from step 2.
 
 ## Naming & front-matter

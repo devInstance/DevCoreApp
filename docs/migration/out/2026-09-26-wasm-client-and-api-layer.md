@@ -35,7 +35,7 @@ scope:
   # Removed
   - Server.Admin.WebService.Core.UI.*              # Blazor Server UI — deleted
   - Server.Admin.WebService.Core.Identity.{IdentityComponentsEndpointRouteBuilderExtensions,IdentityRedirectManager,IdentityRevalidatingAuthenticationStateProvider,IdentityNoOpEmailSender}
-status: pending
+status: applied
 related:
   - docs/WasmMigrationPlan.md                      # full plan, decisions D1–D8, per-phase findings
   - "DevCoreApp commits f16b64d, c92224a, 575a317, d03a3da, 9130404, 1bb1644 (branch migration/wasm, #1179)"

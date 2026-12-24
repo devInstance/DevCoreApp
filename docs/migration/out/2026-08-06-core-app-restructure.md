@@ -3,7 +3,7 @@ origin: DevCoreApp
 targets: [ThreadIQ, Tentrie]
 scope:
   - "*"   # every layer's namespace and folder layout
-status: pending
+status: applied
 related:
   - docs/migration/out/2026-07-23-adopt-core-app-structure.md   # superseded by this doc
   - docs/migration/in/applied/2026-08-26-core-app-restructure-findings.md   # ThreadIQ's execution report, folded in below

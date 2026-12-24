@@ -15,7 +15,7 @@ scope:
   - Server.Admin.Services.Core.Authentication.ConfigurationExtensions
   - Server.Admin.Services.BaseService
   - Server.Admin.Services.Core.UserAdmin.UserProfileService
-status: pending
+status: applied
 related:
   - docs/migration/in/applied/2026-08-26-core-app-restructure-findings.md   # the inbound this answers
   - docs/migration/out/2026-08-06-core-app-restructure.md                   # amended, see "For Tentrie"

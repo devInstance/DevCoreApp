@@ -13,7 +13,7 @@ The server side of DevCoreApp is split into multiple projects, each with a clear
 ├── Database/
 │   ├── Core/              # Entities, queries, decorators, EF configuration
 │   ├── Postgres/          # PostgreSQL provider and migrations
-│   └── SqlServer/         # SQL Server provider and migrations
+│   └── SqlServer/         # SQL Server provider and migrations (supported, not actively developed)
 ├── Email/
 │   ├── Processor/         # Email abstractions and interfaces
 │   ├── MailKit/           # MailKit-based email implementation

@@ -20,6 +20,22 @@ The Provider implements database engine-specific logic. There are two providers 
 3. Provide migrations (see Migrations section below);
 4. Provide configuration extensions.
 
+### SQL Server status
+
+SQL Server is still a supported option, but it is **not actively developed** until there is a live SQL Server client.
+
+- The provider stays in the solution and must compile. Nothing is run or tested against SQL Server.
+- **Its migrations are paused.** Schema changes get a Postgres migration only.
+- **The app does not run on SQL Server today.** As of 2026-12-24 its migrations create 9 tables, against 32 for Postgres.
+  Missing ones include organizations, permissions, refresh tokens, settings and background tasks.
+
+To bring it back when a client needs it:
+
+1. In `ApplicationDbContext`, move the Postgres-only `jsonb` column types into the Postgres provider.
+2. Generate one catch-up migration with `dotnet ef`. No live database uses the old ones, so replacing them with a fresh
+   initial migration is also an option.
+3. Follow [Deployment](../../../docs/Deployment.md#database) to test it, then resume a migration per schema change.
+
 ## Configuration
 
 The provider configuration takes place in the server project. Depending on the project itself, developers may choose to support a single or multiple providers. For multiple configurations, Startup.cs already has the code needed to support provider selection. In this case, appsettings.json should have the following configuration:

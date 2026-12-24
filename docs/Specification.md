@@ -8,7 +8,7 @@ DevCoreApp is a reusable project template designed to serve as the foundation fo
 - ASP.NET Core (.NET 10+)
 - Blazor Server-Side Rendering (Admin UI)
 - Blazor WebAssembly (Mobile / Client Apps)
-- PostgreSQL (primary) / SQL Server (secondary support)
+- PostgreSQL (primary) / SQL Server (supported, not actively developed)
 - Entity Framework Core
 - ASP.NET Identity (authentication foundation)
 - Background Worker Service

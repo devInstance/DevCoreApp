@@ -33,6 +33,7 @@ Developer-facing feature and operational documentation lives in the [`docs`](/do
 
 - [API Keys](/docs/ApiKeys.md)
 - [Background Tasks](/docs/BackgroundTasks.md)
+- [Deployment models and support](/docs/Deployment.md)
 - [Email System](/docs/EmailSystem.md)
 - [Feature Flags](/docs/FeatureFlags.md)
 - [Health Checks](/docs/HealthChecks.md)

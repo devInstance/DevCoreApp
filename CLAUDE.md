@@ -12,7 +12,7 @@ DevCoreApp is a reusable starter template for custom ERP and CRM applications. I
 
 - .NET 10+, ASP.NET Core, Entity Framework Core, ASP.NET Identity
 - Blazor **WebAssembly** clients — `Client.Desktop` (admin UI, served at `/`) and `Client.Mobile` (served at `/mobile`) — over the `/api` layer with JWT. The server renders only the first-run `/setup` page (Razor Pages). Background: [`docs/WasmMigrationPlan.md`](docs/WasmMigrationPlan.md).
-- PostgreSQL (primary), SQL Server (secondary)
+- PostgreSQL (primary). SQL Server is supported but not actively developed until there is a live SQL Server client
 - DevInstance.BlazorToolkit — client-side Blazor utilities (`[BlazorService]`, `IApiContext<T>`, `IServiceExecutionHost`)
 - DevInstance.BlazorToolkit.Components — UI components used by Desktop (`HDataGrid`, `GridSettings`, `HSearchBar`, `SearchHighlight`, `ModelDataPager`); Mobile keeps its own copies under `Core/UI/Components/Shared`
 - DevInstance.WebServiceToolkit — server-side utilities (`[WebService]`, `[QueryModel]`, `IModelItem`, `IModelList<T>`, `HandleWebRequestAsync()`, `IModelQuery<T,D>`)
@@ -73,7 +73,7 @@ dotnet test tests/Server/Api/Api.Tests.csproj --filter "FullyQualifiedName~MyTes
   live in `tests/Shared/TestUtils`. (`tests/Server/WebService`, `tests/Shared/NoCrast.TestUtils`
   and `src/Client/DevCoreApp.Client` are leftover `bin/obj`-only folders, not projects.) The suite is small (~95 test methods) — a smoke net, not a safety
   net. Green tests are not evidence a behavior change works; build and exercise the app too.
-- **Database provider is selected at runtime** via `Database:Provider` in `appsettings.json` (`Postgres` — default — or `SqlServer`), with connection strings under `ConnectionStrings:PostgresConnection` / `:SqlServerConnection`. The `Database/` solution folder splits into `Core` (provider-agnostic) plus `Postgres` and `SqlServer` projects. **Each provider owns its own `Migrations/` folder** — a schema change needs a migration in both.
+- **Database provider is selected at runtime** via `Database:Provider` in `appsettings.json` (`Postgres` — default — or `SqlServer`), with connection strings under `ConnectionStrings:PostgresConnection` / `:SqlServerConnection`. The `Database/` solution folder splits into `Core` (provider-agnostic) plus `Postgres` and `SqlServer` projects. **Each provider owns its own `Migrations/` folder** — a schema change needs a migration in both. **SQL Server migrations are paused**, so for now that means Postgres only: see [SQL Server status](src/Server/Database/ReadMe.md#sql-server-status).
 - On startup the app calls `MigrateAndSeedAsync()`: it applies pending migrations and runs every
   registered `IDataSeeder` (organizations, settings, permissions, API keys). Adding seed data means
   adding an `IDataSeeder`, not a migration insert.
@@ -87,7 +87,9 @@ dotnet test tests/Server/Api/Api.Tests.csproj --filter "FullyQualifiedName~MyTes
 
 Coding agents may create migrations, but **only by running `dotnet ef`**. Never write or edit a
 migration, its `.Designer.cs`, or a `*ModelSnapshot.cs` directly. A schema change needs one
-migration per provider, with the same name, run from the repo root:
+migration per provider, with the same name, run from the repo root. **SQL Server is paused** (see
+[SQL Server status](src/Server/Database/ReadMe.md#sql-server-status)): until it resumes, run the commands and checks
+below for Postgres only.
 
 ```bash
 dotnet ef migrations add <Name> --project src/Server/Database/Postgres --startup-project src/Server/Api --context PostgresApplicationDbContext
@@ -233,7 +235,7 @@ across all four.
 
 ## Shared Core vs Product Code
 
-DevCoreApp is a **template**. Downstream products (**ThreadIQ**, **Tentrie**, …) are forks of it. To keep shared template code updatable across all forks, every file sits in an unambiguous *shared* or *product* location. Six rules define it.
+DevCoreApp is a **template**. Downstream products (**ThreadIQ**, **Tentrie**, **NoCrast**, …) are forks of it. NoCrast takes only [a subset of Core](docs/migration/README.md#hub-and-spoke). To keep shared template code updatable across all forks, every file sits in an unambiguous *shared* or *product* location. Six rules define it.
 
 **Rule 1 — the marker is the first segment under the project root namespace.**
 
@@ -286,7 +288,7 @@ check, drop a throwaway `namespace <RootNs>.App; internal class Probe { }` into
 
 **Rule 4 — the operative sync rule is `.App.`, not `Core`.** A file is *local* if and only if its namespace contains an `.App.` segment. Everything else is shared surface. This is why Rules 2 and 3 can omit the marker without breaking anything — `Core` is a locator convenience, not the source of truth.
 
-**Rule 5 — sync key.** A file's cross-repo identity is its namespace with the `DevInstance.{Product}` prefix stripped (e.g. `Server.Database.Core.Models.ApiKey`, `Server.Services.Core.ApiKeys.ApiKeyAdminService`). Files with the same sync key and no `.App.` segment are the *same shared surface* and must stay in lockstep across DevCoreApp/ThreadIQ/Tentrie.
+**Rule 5 — sync key.** A file's cross-repo identity is its namespace with the `DevInstance.{Product}` prefix stripped (e.g. `Server.Database.Core.Models.ApiKey`, `Server.Services.Core.ApiKeys.ApiKeyAdminService`). Files with the same sync key and no `.App.` segment are the *same shared surface* and must stay in lockstep across DevCoreApp/ThreadIQ/Tentrie, and NoCrast for the parts it has.
 
 **Rule 6** is the deviation fence, below.
 
@@ -333,6 +335,7 @@ Deep-dive docs for individual features and subsystems live in [`docs/`](docs/):
 
 - [API wire contract](docs/Api.md) · [API Keys](docs/ApiKeys.md) · [Background Tasks](docs/BackgroundTasks.md) · [Email System](docs/EmailSystem.md) · [Amazon SES](docs/AmazonSes.md) · [Feature Flags](docs/FeatureFlags.md)
 - [Health Checks](docs/HealthChecks.md) · [Operation Context](docs/OperationContext.md) · [Settings](docs/Settings.md) · [Webhooks](docs/Webhooks.md)
+- [Deployment models and support](docs/Deployment.md) · [Core sync report](docs/CoreSyncReport.md) and [tasks](docs/CoreSyncTasks.md) — fork comparison of 2026-12-24
 - [Specification](docs/Specification.md) — overall product spec
 
 Subsystem guides also live next to the code: [`src/Server/Database/UnitOfWork.md`](src/Server/Database/UnitOfWork.md), [`src/Server/Storage/FileStorage.md`](src/Server/Storage/FileStorage.md), [`src/Server/Services/Core/ImportExport/ImportExport.md`](src/Server/Services/Core/ImportExport/ImportExport.md), [`src/Client/DevCoreApp.Client.Desktop/Core/UI/Components/HDataGrid.md`](src/Client/DevCoreApp.Client.Desktop/Core/UI/Components/HDataGrid.md), the server's [`src/Server/Api/CLAUDE.md`](src/Server/Api/CLAUDE.md) and end-to-end feature guide [`src/Server/Api/CONTRIBUTING.md`](src/Server/Api/CONTRIBUTING.md), and the clients' [`Desktop/CLAUDE.md`](src/Client/DevCoreApp.Client.Desktop/CLAUDE.md) and [`Mobile/CLAUDE.md`](src/Client/DevCoreApp.Client.Mobile/CLAUDE.md).

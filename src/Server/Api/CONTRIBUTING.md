@@ -26,9 +26,10 @@ Also read: [`docs/Api.md`](../../../docs/Api.md) (wire contract),
   interceptor stamps it.
 - Mark secrets `[AuditExclude]`.
 - Product entities go in `Database/Core/App/Models/<Entity>` (there is no `Core.Core`).
-- **A schema change needs a migration in both `Database/Postgres` and `Database/SqlServer`.**
-  Generate both with `dotnet ef`, never by hand: see
-  [EF Core Migrations](../../../CLAUDE.md#ef-core-migrations).
+- **A schema change needs a migration in `Database/Postgres`.**
+  Generate it with `dotnet ef`, never by hand: see
+  [EF Core Migrations](../../../CLAUDE.md#ef-core-migrations). SQL Server is
+  [not actively developed](../Database/ReadMe.md#sql-server-status), so its migrations are paused.
 
 ## 2. Query: `Database/Core/Data/Queries/`
 
