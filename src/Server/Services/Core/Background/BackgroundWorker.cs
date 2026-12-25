@@ -57,6 +57,11 @@ public class BackgroundWorker : BackgroundService, IBackgroundWorker
                 var emailLogQuery = repository.GetEmailLogQuery(null!);
                 var emailLog = emailLogQuery.CreateNew();
                 emailLog.ToRecord(emailRequest, emailRequest.TemplateName, DateTime.UtcNow);
+                // The task falls back to the root organization; the log does not. Mail sent before
+                // sign-in holds reset links of any user, so it stays with the system administrators.
+                emailLog.OrganizationId = item.OrganizationId is { } organizationId && organizationId != Guid.Empty
+                    ? organizationId
+                    : null;
                 await emailLogQuery.AddAsync(emailLog);
 
                 emailRequest.EmailLogId = emailLog.PublicId;

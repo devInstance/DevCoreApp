@@ -23,14 +23,17 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.Webhooks;
 public class WebhookAdminService : BaseService, IWebhookAdminService
 {
     private IScopeLog log;
+    private readonly IAdminScope _adminScope;
 
     public WebhookAdminService(IScopeManager logManager,
                                 ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
-                                IAuthorizationContext authorizationContext)
+                                IAuthorizationContext authorizationContext,
+                                IAdminScope adminScope)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
     }
 
     public async Task<ServiceActionResult<PagedList<WebhookSubscriptionItem>>> GetSubscriptionsAsync(
@@ -39,7 +42,8 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var query = repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile);
+        var query = repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await _adminScope.GetFilterAsync());
 
         if (!string.IsNullOrEmpty(search))
             query = query.Search(search);
@@ -69,7 +73,9 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
 
         await using var repo = RepositoryFactory.Create();
         var subscription = await repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(id).Select()
+            .ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select()
             .Include(ws => ws.CreatedBy)
             .Include(ws => ws.Organization)
             .FirstOrDefaultAsync();
@@ -88,7 +94,7 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
         var query = repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile);
         var subscription = query.CreateNew();
         subscription.ToRecord(item);
-        subscription.OrganizationId = await ResolveOrganizationIdAsync(repo, item.OrganizationId);
+        subscription.OrganizationId = await _adminScope.ResolveOrganizationIdAsync(item.OrganizationId);
         subscription.Secret = GenerateSecret();
         subscription.CreatedById = AuthorizationContext.CurrentProfile.Id;
 
@@ -105,13 +111,15 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile);
-        var subscription = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
+        var subscription = await query.ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (subscription == null)
             throw new RecordNotFoundException("Webhook subscription not found.");
 
         subscription.ToRecord(item);
-        subscription.OrganizationId = await ResolveOrganizationIdAsync(repo, item.OrganizationId);
+        subscription.OrganizationId = await _adminScope.ResolveOrganizationIdAsync(item.OrganizationId, subscription.OrganizationId);
         await query.UpdateAsync(subscription);
         l.I($"Webhook subscription updated: {subscription.EventType} -> {subscription.Url}");
 
@@ -125,7 +133,9 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile);
-        var subscription = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
+        var subscription = await query.ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (subscription == null)
             throw new RecordNotFoundException("Webhook subscription not found.");
@@ -142,15 +152,18 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var query = repo.GetWebhookDeliveryQuery(AuthorizationContext.CurrentProfile);
+        var filter = await _adminScope.GetFilterAsync();
+        var query = repo.GetWebhookDeliveryQuery(AuthorizationContext.CurrentProfile).OfOrganizations(filter);
 
         if (!string.IsNullOrEmpty(subscriptionId))
         {
             var subscription = await repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile)
-                .ByPublicId(subscriptionId).Select().FirstOrDefaultAsync();
+                .ByPublicId(subscriptionId).OfOrganizations(filter).Select().FirstOrDefaultAsync();
 
-            if (subscription != null)
-                query = query.BySubscriptionId(subscription.Id);
+            if (subscription == null)
+                throw new RecordNotFoundException("Webhook subscription not found.");
+
+            query = query.BySubscriptionId(subscription.Id);
         }
 
         var sortField = sortBy?.FirstOrDefault()?.TrimStart('-');
@@ -177,26 +190,11 @@ public class WebhookAdminService : BaseService, IWebhookAdminService
         return Convert.ToBase64String(bytes);
     }
 
-    private async Task<Guid?> ResolveOrganizationIdAsync(IQueryRepository repo, string? organizationPublicId)
-    {
-        if (string.IsNullOrWhiteSpace(organizationPublicId))
-            return null;
-
-        var organization = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(organizationPublicId)
-            .Select()
-            .FirstOrDefaultAsync();
-
-        if (organization == null)
-            throw new RecordNotFoundException("Organization not found.");
-
-        return organization.Id;
-    }
-
     private async Task<Database.Core.Models.Webhooks.WebhookSubscription> LoadSubscriptionAsync(IQueryRepository repo, string publicId)
     {
         var subscription = await repo.GetWebhookSubscriptionQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(publicId)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
             .Select()
             .Include(ws => ws.CreatedBy)
             .Include(ws => ws.Organization)

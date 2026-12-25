@@ -17,6 +17,12 @@ public class CurrentUserItem
     public string[] Permissions { get; set; } = Array.Empty<string>();
 
     /// <summary>
+    /// The user administers the whole installation and not only their organizations, so the UI offers role
+    /// definitions and system settings. For hiding UI only; the server checks it on each request.
+    /// </summary>
+    public bool IsSystemAdministrator { get; set; }
+
+    /// <summary>
     /// Names of the feature flags that are on for this user and organization. For hiding UI only —
     /// each endpoint behind a flag enforces it on the server. See <c>FeatureClaims</c>.
     /// </summary>

@@ -215,8 +215,9 @@ This provides a limited safety guard against re-processing the same job, but it 
 The persisted email audit record is `EmailLog`.
 
 ```csharp
-public class EmailLog : DatabaseEntityObject
+public class EmailLog : DatabaseEntityObject, IOptionallyOrganizationScoped
 {
+    public Guid? OrganizationId { get; set; }
     public string FromAddress { get; set; } = string.Empty;
     public string FromName { get; set; } = string.Empty;
     public string ToAddress { get; set; } = string.Empty;
@@ -372,6 +373,15 @@ The pages require:
 Resend actions are additionally gated by:
 
 - `System.EmailLog.Resend`
+
+### Whose emails an administrator sees
+
+`EmailLog.OrganizationId` comes from `BackgroundRequestItem.OrganizationId`. Administrators see the emails of their visible organizations.
+Emails without one (sent before sign-in, such as a password reset, or logged before the column existed) are for
+[system administrators](OperationContext.md#administration-scope).
+
+The text of emails that give access to an account (`EmailTemplateName.GivesAccountAccess`: invitation, confirmation, password reset) is
+shown to system administrators only, and the payload of `SendEmail` jobs too. Add a new template of this kind to that method.
 
 ## Health Monitoring
 

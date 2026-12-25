@@ -26,16 +26,22 @@ public class OrganizationService : BaseService, IOrganizationService
 {
     private readonly IScopeLog log;
     private readonly IOperationContext _operationContext;
+    private readonly IAdminScope _adminScope;
+    private readonly IOrganizationContextResolver _organizationResolver;
 
     public OrganizationService(IScopeManager logManager,
                                ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
                                IAuthorizationContext authorizationContext,
-                               IOperationContext operationContext)
+                               IOperationContext operationContext,
+                               IAdminScope adminScope,
+                               IOrganizationContextResolver organizationResolver)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
         _operationContext = operationContext;
+        _adminScope = adminScope;
+        _organizationResolver = organizationResolver;
     }
 
     public async Task<ServiceActionResult<PagedList<OrganizationItem>>> GetAllAsync(
@@ -45,7 +51,8 @@ public class OrganizationService : BaseService, IOrganizationService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var query = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
+        var filter = await _adminScope.GetFilterAsync();
+        var query = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile).OfOrganizations(filter);
 
         if (!string.IsNullOrEmpty(search))
             query = query.Search(search);
@@ -62,7 +69,7 @@ public class OrganizationService : BaseService, IOrganizationService
             .Include(o => o.Parent)
             .ToListAsync();
 
-        var items = orgs.Select(o => o.ToView()).ToArray();
+        var items = orgs.Select(o => ToView(o, filter)).ToArray();
 
         string[]? sortBy = !string.IsNullOrEmpty(sortField)
             ? new[] { (isAsc == false ? "-" : "") + sortField }
@@ -77,13 +84,15 @@ public class OrganizationService : BaseService, IOrganizationService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
+        var filter = await _adminScope.GetFilterAsync();
         var orgs = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(filter)
             .SortBy("Path", true)
             .Select()
             .Include(o => o.Parent)
             .ToListAsync();
 
-        var items = orgs.Select(o => o.ToView()).ToList();
+        var items = orgs.Select(o => ToView(o, filter)).ToList();
         return ServiceActionResult<List<OrganizationItem>>.OK(items);
     }
 
@@ -92,8 +101,10 @@ public class OrganizationService : BaseService, IOrganizationService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
+        var filter = await _adminScope.GetFilterAsync();
         var org = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(publicId)
+            .OfOrganizations(filter)
             .Select()
             .Include(o => o.Parent)
             .FirstOrDefaultAsync();
@@ -101,7 +112,7 @@ public class OrganizationService : BaseService, IOrganizationService
         if (org == null)
             throw new RecordNotFoundException("Organization not found.");
 
-        return ServiceActionResult<OrganizationItem>.OK(org.ToView());
+        return ServiceActionResult<OrganizationItem>.OK(ToView(org, filter));
     }
 
     public async Task<ServiceActionResult<OrganizationItem?>> GetCurrentAsync()
@@ -123,12 +134,36 @@ public class OrganizationService : BaseService, IOrganizationService
 
         // Missing rather than throwing: callers use this as a default, and a user whose primary
         // org is not visible to them should degrade to "none", not fail the whole operation.
-        return ServiceActionResult<OrganizationItem?>.OK(org?.ToView());
+        return ServiceActionResult<OrganizationItem?>.OK(
+            org == null ? null : ToView(org, await _adminScope.GetFilterAsync()));
+    }
+
+    /// <summary>An organization at the top of what the user sees has no parent as far as they know.</summary>
+    private static OrganizationItem ToView(Organization org, OrganizationFilter filter)
+    {
+        var item = org.ToView();
+        if (!filter.Includes(org.ParentId))
+            item.ParentId = null;
+        return item;
+    }
+
+    /// <summary>
+    /// The code becomes a segment of <c>Path</c>, and access with children is decided by path prefix. A
+    /// separator in it would place the organization below another one.
+    /// </summary>
+    private static void EnsureValidCode(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code) || code.Contains('/'))
+            throw new BadRequestException("The code is required and cannot contain '/'.", nameof(OrganizationItem.Code));
     }
 
     public async Task<ServiceActionResult<OrganizationItem>> CreateAsync(OrganizationItem item, string? parentPublicId)
     {
         using var l = log.TraceScope();
+
+        EnsureValidCode(item.Code);
+        if (string.IsNullOrEmpty(parentPublicId))
+            await _adminScope.EnsureSystemAdministratorAsync("Only a system administrator can create an organization without a parent.");
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
@@ -141,9 +176,12 @@ public class OrganizationService : BaseService, IOrganizationService
         Organization? parent = null;
         if (!string.IsNullOrEmpty(parentPublicId))
         {
-            parent = await query.Clone().ByPublicId(parentPublicId).Select().FirstOrDefaultAsync();
+            parent = await query.Clone().ByPublicId(parentPublicId)
+                .OfOrganizations(await _adminScope.GetFilterAsync()).Select().FirstOrDefaultAsync();
             if (parent == null)
                 throw new RecordNotFoundException("Parent organization not found.");
+
+            await EnsureWithChildrenAsync(parent);
         }
 
         var org = query.CreateNew();
@@ -171,6 +209,7 @@ public class OrganizationService : BaseService, IOrganizationService
         }
 
         await query.AddAsync(org);
+        _organizationResolver.InvalidateAll();
 
         l.I($"Organization created: {org.Name} ({org.Code}) at {org.Path}");
         return ServiceActionResult<OrganizationItem>.OK(org.ToView());
@@ -182,7 +221,8 @@ public class OrganizationService : BaseService, IOrganizationService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
-        var org = await query.ByPublicId(publicId).Select()
+        var filter = await _adminScope.GetFilterAsync();
+        var org = await query.ByPublicId(publicId).OfOrganizations(filter).Select()
             .Include(o => o.Parent)
             .FirstOrDefaultAsync();
 
@@ -191,8 +231,13 @@ public class OrganizationService : BaseService, IOrganizationService
 
         // If code changed, check uniqueness and recompute paths
         var codeChanged = !string.Equals(org.Code, item.Code, StringComparison.Ordinal);
+        // The first root by sort order decides who is a system administrator.
+        if (org.ParentId == null && org.SortOrder != item.SortOrder)
+            await _adminScope.EnsureSystemAdministratorAsync("Only a system administrator can reorder root organizations.");
+
         if (codeChanged)
         {
+            EnsureValidCode(item.Code);
             var duplicate = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
                 .ByCode(item.Code).Select().FirstOrDefaultAsync();
             if (duplicate != null && duplicate.Id != org.Id)
@@ -223,7 +268,7 @@ public class OrganizationService : BaseService, IOrganizationService
         }
 
         l.I($"Organization updated: {org.Name} ({org.Code})");
-        return ServiceActionResult<OrganizationItem>.OK(org.ToView());
+        return ServiceActionResult<OrganizationItem>.OK(ToView(org, filter));
     }
 
     public async Task<ServiceActionResult<OrganizationItem>> ToggleActiveAsync(string publicId)
@@ -232,7 +277,8 @@ public class OrganizationService : BaseService, IOrganizationService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
-        var org = await query.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+        var org = await query.ByPublicId(publicId).OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (org == null)
             throw new RecordNotFoundException("Organization not found.");
@@ -253,7 +299,8 @@ public class OrganizationService : BaseService, IOrganizationService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
-        var org = await query.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+        var org = await query.ByPublicId(publicId).OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (org == null)
             throw new RecordNotFoundException("Organization not found.");
@@ -262,10 +309,14 @@ public class OrganizationService : BaseService, IOrganizationService
             throw new BusinessRuleException("Cannot move the root organization.");
 
         var newParent = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(newParentPublicId).Select().FirstOrDefaultAsync();
+            .ByPublicId(newParentPublicId).OfOrganizations(await _adminScope.GetFilterAsync()).Select().FirstOrDefaultAsync();
 
         if (newParent == null)
             throw new RecordNotFoundException("Target parent organization not found.");
+
+        // Both: the children move along, and the new parent's administrators get access to them.
+        await EnsureWithChildrenAsync(org);
+        await EnsureWithChildrenAsync(newParent);
 
         // Prevent moving into own subtree
         if (newParent.Path.StartsWith(org.Path + "/") || newParent.Id == org.Id)
@@ -279,10 +330,22 @@ public class OrganizationService : BaseService, IOrganizationService
         await query.UpdateAsync(org);
         await RecomputeSubtreePathsAsync(repo, oldPath, org.Path);
 
+        _organizationResolver.InvalidateAll();
+
         l.I($"Organization moved: {org.Name} to {newParent.Path}");
         return ServiceActionResult<OrganizationItem>.OK(org.ToView());
     }
 
+    private async Task EnsureWithChildrenAsync(Organization organization)
+    {
+        if (!await _adminScope.HasWithChildrenAsync(organization))
+        {
+            throw new ForbiddenException(
+                $"You need access to '{organization.Name}' with its children to change the organizations below it.");
+        }
+    }
+
+    /// <summary>Not filtered: every descendant must follow, also those the administrator cannot see.</summary>
     private async Task RecomputeSubtreePathsAsync(IQueryRepository repo, string oldPathPrefix, string newPathPrefix)
     {
         // Find all descendants whose path starts with the old prefix

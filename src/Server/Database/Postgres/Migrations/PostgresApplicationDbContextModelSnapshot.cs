@@ -433,6 +433,9 @@ namespace DevInstance.DevCoreApp.Server.Database.Postgres.Migrations
                     b.Property<DateTime?>("OpenedDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ProviderMessageId")
                         .HasColumnType("text");
 
@@ -470,6 +473,8 @@ namespace DevInstance.DevCoreApp.Server.Database.Postgres.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("OrganizationId");
 
                     b.HasIndex("UpdatedById");
 
@@ -1895,11 +1900,18 @@ namespace DevInstance.DevCoreApp.Server.Database.Postgres.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedById");
 
+                    b.HasOne("DevInstance.DevCoreApp.Server.Database.Core.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("DevInstance.DevCoreApp.Server.Database.Core.Models.UserProfile", "UpdatedBy")
                         .WithMany()
                         .HasForeignKey("UpdatedById");
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("Organization");
 
                     b.Navigation("UpdatedBy");
                 });

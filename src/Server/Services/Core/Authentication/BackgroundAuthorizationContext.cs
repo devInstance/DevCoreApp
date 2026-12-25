@@ -13,7 +13,8 @@ public class BackgroundAuthorizationContext : IAuthorizationContext
 {
     public UserProfile CurrentProfile { get; set; }
 
-    public ClaimsPrincipal User => new ClaimsPrincipal(new ClaimsIdentity());
+    /// <summary>No permissions, unless the task acts for a user (<c>IBackgroundUserSession</c>).</summary>
+    public ClaimsPrincipal User { get; set; } = new ClaimsPrincipal(new ClaimsIdentity());
 
     public void ResetCurrentProfile()
     {

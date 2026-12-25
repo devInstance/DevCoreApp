@@ -40,10 +40,14 @@ public class WebhookDispatcher : IWebhookDispatcher
         // services' operations, so it must not share the request's scoped context with them.
         await using var repo = _repositoryFactory.Create();
 
+        // A subscription of an organization gets the events of that organization only. One without an
+        // organization belongs to the installation and gets all of them.
+        var organizationId = _operationContext.PrimaryOrganizationId;
         var subscriptions = await repo.GetWebhookSubscriptionQuery(null!)
             .ByEventType(eventType)
             .ActiveOnly()
             .Select()
+            .Where(ws => ws.OrganizationId == null || ws.OrganizationId == organizationId)
             .ToListAsync();
 
         if (subscriptions.Count == 0)

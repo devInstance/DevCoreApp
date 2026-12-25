@@ -19,14 +19,17 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.AuditLogs;
 public class AuditLogService : BaseService, IAuditLogService
 {
     private IScopeLog log;
+    private readonly IAdminScope _adminScope;
 
     public AuditLogService(IScopeManager logManager,
                            ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
-                           IAuthorizationContext authorizationContext)
+                           IAuthorizationContext authorizationContext,
+                           IAdminScope adminScope)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
     }
 
     public async Task<ServiceActionResult<PagedList<AuditLogItem>>> GetAllAsync(
@@ -39,7 +42,8 @@ public class AuditLogService : BaseService, IAuditLogService
 
         await using var repo = RepositoryFactory.Create();
 
-        var query = repo.GetAuditLogQuery(AuthorizationContext.CurrentProfile);
+        var query = repo.GetAuditLogQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await _adminScope.GetFilterAsync());
 
         if (!string.IsNullOrEmpty(search))
         {

@@ -54,6 +54,17 @@ public class CoreWebhookDeliveryQuery : CoreDatabaseObjectQuery<WebhookDelivery,
         return this;
     }
 
+    public IWebhookDeliveryQuery OfOrganizations(OrganizationFilter filter)
+    {
+        if (!filter.IsUnrestricted)
+        {
+            var ids = filter.OrganizationIds;
+            currentQuery = currentQuery.Where(wd => wd.Subscription.OrganizationId != null
+                && ids.Contains(wd.Subscription.OrganizationId.Value));
+        }
+        return this;
+    }
+
     public IWebhookDeliveryQuery Clone()
     {
         return new CoreWebhookDeliveryQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

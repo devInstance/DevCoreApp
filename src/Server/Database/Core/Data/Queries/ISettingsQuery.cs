@@ -12,6 +12,9 @@ public interface ISettingsQuery : IModelQuery<Setting, ISettingsQuery>,
 {
     IQueryable<Setting> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    ISettingsQuery OfOrganizations(OrganizationFilter filter);
+
     ISettingsQuery ByCategory(string category);
     ISettingsQuery ByCategoryAndKey(string category, string key);
     ISettingsQuery ByTenantId(Guid? tenantId);

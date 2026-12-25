@@ -10,13 +10,22 @@ public enum EmailLogStatus
     Failed = 2
 }
 
-public class EmailLog : DatabaseEntityObject
+public class EmailLog : DatabaseEntityObject, IOptionallyOrganizationScoped
 {
+    /// <summary>
+    /// The organization the email was sent for. Null for mail of the installation itself, such as password
+    /// resets, and for rows written before the column existed.
+    /// </summary>
+    public Guid? OrganizationId { get; set; }
+    public Organization? Organization { get; set; }
+
     public string FromAddress { get; set; } = string.Empty;
     public string FromName { get; set; } = string.Empty;
     public string ToAddress { get; set; } = string.Empty;
     public string ToName { get; set; } = string.Empty;
     public string Subject { get; set; } = string.Empty;
+    /// <summary>Can hold an invitation or password-reset link, so it stays out of the audit log.</summary>
+    [AuditExclude]
     public string Content { get; set; } = string.Empty;
     public bool IsHtml { get; set; }
     public EmailLogStatus Status { get; set; }

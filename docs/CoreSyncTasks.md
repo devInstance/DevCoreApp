@@ -81,19 +81,14 @@ ThreadIQ can apply today.
   register such a user. Work across organizations now asks for it with `RepositoryFactory.CreateSystem()`. Self-registration needs the
   system setting `Account.OpenRegistration`. Send [2026-12-24-organization-filter-fails-closed](migration/out/2026-12-24-organization-filter-fails-closed.md).
   _Done when:_ a user without an organization sees no organization data, and background jobs of two organizations still run.
-- [ ] **D26. Limit administration to the administrator's own organizations** (L, migration; after D25). **Security.** Admin pages and
-  their API check permissions but not organizations. An administrator of one organization can list, edit and delete the users of
-  others, set their passwords, assign anyone to any organization, grant any role including Owner, and read every email log.
-  - Users, organizations, email logs, webhooks, API keys, settings and audit logs show only the administrator's visible organizations;
-    anything else is 404, by list and by ID. Rows without an organization, system settings and role definitions are for system
-    administrators.
-  - Nobody grants a role or permission they do not have, or manages a user with more access than their own.
-  - `EmailLog` has no organization column and needs one. Decide what happens to existing rows, and who may change a user who
-    belongs to several organizations.
-
+- [x] **D26. Limit administration to the administrator's own organizations** (L, migration; after D25). **Security.** Admin pages and
+  their API checked permissions but not organizations. Now users, organizations, email logs, webhooks, API keys, feature flags, settings
+  and audit logs show only the administrator's visible organizations, and anything else is 404. Rows without an organization, system
+  settings and role definitions are for system administrators: users assigned to the root organization with its children. Nobody grants
+  access they do not have. Migration `AddEmailLogOrganization` adds the column to `EmailLogs`; existing rows stay without an organization.
+  Send [2026-12-24-organization-scoped-administration](migration/out/2026-12-24-organization-scoped-administration.md).
   _Done when:_ on PostgreSQL, an administrator of organization A cannot list, open or change anything of organization B or raise
-  their own access, and the Owner still can do all of it. Until then, give `Admin.*` and `System.*` permissions only to people who
-  may see every organization.
+  their own access, and the Owner still can do all of it.
 
 After each task, write the `out/` document for the forks.
 

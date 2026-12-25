@@ -42,6 +42,8 @@ public class UserProfileService : BaseService, IUserProfileService
     private IAccountLinkBuilder LinkBuilder { get; }
     private IConfiguration Configuration { get; }
     private IPermissionService PermissionService { get; }
+    private IAdminScope AdminScope { get; }
+    private IUserAccessGuard AccessGuard { get; }
 
     private IScopeLog log;
 
@@ -57,7 +59,9 @@ public class UserProfileService : BaseService, IUserProfileService
                               IOperationContext operationContext,
                               IAccountLinkBuilder linkBuilder,
                               IConfiguration configuration,
-                              IPermissionService permissionService)
+                              IPermissionService permissionService,
+                              IAdminScope adminScope,
+                              IUserAccessGuard accessGuard)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
@@ -71,6 +75,8 @@ public class UserProfileService : BaseService, IUserProfileService
         LinkBuilder = linkBuilder;
         Configuration = configuration;
         PermissionService = permissionService;
+        AdminScope = adminScope;
+        AccessGuard = accessGuard;
     }
 
     public ServiceActionResult<UserProfileItem> GetCurrentUser()
@@ -101,7 +107,9 @@ public class UserProfileService : BaseService, IUserProfileService
         await using var repo = RepositoryFactory.Create();
         // Accounts only: filtered before count and paging, so orphaned profiles (no Identity user)
         // don't inflate totalCount or leave short pages.
-        var profilesQuery = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile).WithApplicationUser();
+        var profilesQuery = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await AdminScope.GetFilterAsync())
+            .WithApplicationUser();
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -159,29 +167,34 @@ public class UserProfileService : BaseService, IUserProfileService
         }
 
         var appUserIds = profiles.Select(p => p.ApplicationUserId).Distinct().ToList();
+        var filter = await AdminScope.GetFilterAsync();
 
         var rows = await repo.GetUserOrganizationQuery(AuthorizationContext.CurrentProfile)
             .Select()
             .Where(uo => appUserIds.Contains(uo.UserId) && uo.IsPrimary && uo.Organization != null)
-            .Select(uo => new { uo.UserId, uo.Organization!.Name })
+            .Select(uo => new { uo.UserId, uo.OrganizationId, uo.Organization!.Name })
             .ToListAsync();
 
         // GroupBy rather than ToDictionaryAsync: exactly one primary is a rule SetUserOrganizationsAsync
         // enforces on write, not a database constraint, so a legacy row pair must not throw here.
         return rows
+            .Where(r => filter.Includes(r.OrganizationId))
             .GroupBy(r => r.UserId)
             .ToDictionary(g => g.Key, g => g.First().Name);
     }
 
-    public ServiceActionResult<List<string>> GetAvailableRoles()
+    public async Task<ServiceActionResult<List<string>>> GetAvailableRolesAsync()
     {
-        return ServiceActionResult<List<string>>.OK(new List<string>
+        using var l = log.TraceScope();
+
+        var roles = new List<string>();
+        foreach (var role in new[] { ApplicationRoles.Admin, ApplicationRoles.Manager, ApplicationRoles.Employee, ApplicationRoles.Client })
         {
-            ApplicationRoles.Admin,
-            ApplicationRoles.Manager,
-            ApplicationRoles.Employee,
-            ApplicationRoles.Client
-        });
+            if (await AccessGuard.CanGrantRoleAsync(role))
+                roles.Add(role);
+        }
+
+        return ServiceActionResult<List<string>>.OK(roles);
     }
 
     public async Task<ServiceActionResult<UserProfileItem>> GetAsync(string id)
@@ -217,6 +230,8 @@ public class UserProfileService : BaseService, IUserProfileService
         {
             throw new BadRequestException("Please select a role.");
         }
+
+        role = await AccessGuard.EnsureCanGrantRoleAsync(role);
 
         await using var repo = RepositoryFactory.Create();
 
@@ -274,7 +289,7 @@ public class UserProfileService : BaseService, IUserProfileService
         await AssignOrganizationAsync(repo, user, organizationId);
 
         // Queue the invitation email
-        await SendInvitationEmailAsync(user, userProfile);
+        await SendInvitationEmailAsync(user, userProfile, organizationId);
 
         return ServiceActionResult<UserProfileItem>.OK(userProfile.ToView(user, new List<string> { role }));
     }
@@ -289,6 +304,7 @@ public class UserProfileService : BaseService, IUserProfileService
         {
             var organization = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
                 .ByPublicIds(new[] { organizationPublicId })
+                .OfOrganizations(await AdminScope.GetFilterAsync())
                 .Select()
                 .FirstOrDefaultAsync();
 
@@ -330,21 +346,7 @@ public class UserProfileService : BaseService, IUserProfileService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var profile = await repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(publicId)
-            .Select()
-            .FirstOrDefaultAsync();
-
-        if (profile == null)
-        {
-            throw new RecordNotFoundException("User not found.");
-        }
-
-        var appUser = await UserManager.FindByIdAsync(profile.ApplicationUserId.ToString());
-        if (appUser == null)
-        {
-            throw new RecordNotFoundException("User account not found.");
-        }
+        var (profile, appUser) = await ResolveUserAsync(repo, publicId);
 
         var roles = await UserManager.GetRolesAsync(appUser);
         return ServiceActionResult<UserProfileItem>.OK(profile.ToView(appUser, roles));
@@ -361,22 +363,23 @@ public class UserProfileService : BaseService, IUserProfileService
         }
 
         await using var repo = RepositoryFactory.Create();
-        var profilesQuery = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile);
-        var profile = await profilesQuery.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+        var (profile, appUser) = await ResolveUserAsync(repo, publicId);
 
-        if (profile == null)
-        {
-            throw new RecordNotFoundException("User not found.");
-        }
+        // Every check before the first write: Identity saves on its own, so a later refusal would leave half a change.
+        var currentRoles = await UserManager.GetRolesAsync(appUser);
+        var emailChanged = !string.Equals(appUser.Email, updatedUser.Email, StringComparison.OrdinalIgnoreCase);
+        var roleChanged = !currentRoles.Contains(role, StringComparer.OrdinalIgnoreCase);
 
-        var appUser = await UserManager.FindByIdAsync(profile.ApplicationUserId.ToString());
-        if (appUser == null)
-        {
-            throw new RecordNotFoundException("User account not found.");
-        }
+        if (emailChanged || roleChanged)
+            await AccessGuard.EnsureCanManageAccountAsync(appUser);
+        else
+            await AccessGuard.EnsureCanManageAsync(appUser);
 
-        // Check if email changed and if new email already exists
-        if (!string.Equals(appUser.Email, updatedUser.Email, StringComparison.OrdinalIgnoreCase))
+        if (roleChanged)
+            role = await AccessGuard.EnsureCanGrantRoleAsync(role);
+
+        // Check if the new email already exists
+        if (emailChanged)
         {
             var existingUser = await UserManager.FindByEmailAsync(updatedUser.Email);
             if (existingUser != null)
@@ -395,8 +398,7 @@ public class UserProfileService : BaseService, IUserProfileService
         }
 
         // Update roles
-        var currentRoles = await UserManager.GetRolesAsync(appUser);
-        if (!currentRoles.Contains(role))
+        if (roleChanged)
         {
             await UserManager.RemoveFromRolesAsync(appUser, currentRoles);
             var roleResult = await UserManager.AddToRoleAsync(appUser, role);
@@ -423,7 +425,9 @@ public class UserProfileService : BaseService, IUserProfileService
 
         await using var repo = RepositoryFactory.Create();
         var profilesQuery = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile);
-        var profile = await profilesQuery.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+        var profile = await profilesQuery.ByPublicId(publicId)
+            .OfOrganizations(await AdminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (profile == null)
         {
@@ -431,6 +435,10 @@ public class UserProfileService : BaseService, IUserProfileService
         }
 
         var appUser = await UserManager.FindByIdAsync(profile.ApplicationUserId.ToString());
+        if (appUser != null)
+        {
+            await AccessGuard.EnsureCanManageAccountAsync(appUser);
+        }
 
         // Delete profile first
         await profilesQuery.RemoveAsync(profile);
@@ -471,8 +479,11 @@ public class UserProfileService : BaseService, IUserProfileService
         };
 
         // Only offer a link while it is still the way in. Once the account is usable, a fresh
-        // confirm-email token is noise at best.
-        if (!state.CanSignIn)
+        // confirm-email token is noise at best. Whoever opens the link chooses the password, so it needs
+        // the same rights as setting one.
+        if (!state.CanSignIn
+            && await PermissionService.HasPermissionAsync(PermissionDefinitions.Admin.Users.Edit)
+            && await AccessGuard.CanManageAccountAsync(appUser))
         {
             state.InvitationLink = await BuildInvitationLinkAsync(appUser);
         }
@@ -491,6 +502,7 @@ public class UserProfileService : BaseService, IUserProfileService
 
         await using var repo = RepositoryFactory.Create();
         var (profile, appUser) = await ResolveUserAsync(repo, userId);
+        await AccessGuard.EnsureCanManageAsync(appUser);
 
         if (await UserManager.IsEmailConfirmedAsync(appUser) && await UserManager.HasPasswordAsync(appUser))
         {
@@ -498,7 +510,12 @@ public class UserProfileService : BaseService, IUserProfileService
                 "This account is already active. Use the password reset flow instead of an invitation.");
         }
 
-        var queued = await SendInvitationEmailAsync(appUser, profile);
+        // The invitation belongs to the user's organization, unless this administrator cannot see it.
+        var organizationId = (await AdminScope.GetFilterAsync()).Includes(appUser.PrimaryOrganizationId)
+            ? appUser.PrimaryOrganizationId ?? OperationContext.PrimaryOrganizationId
+            : OperationContext.PrimaryOrganizationId;
+
+        var queued = await SendInvitationEmailAsync(appUser, profile, organizationId);
         if (!queued)
         {
             throw new BusinessRuleException(
@@ -530,6 +547,7 @@ public class UserProfileService : BaseService, IUserProfileService
 
         await using var repo = RepositoryFactory.Create();
         var (profile, appUser) = await ResolveUserAsync(repo, userId);
+        await AccessGuard.EnsureCanManageAccountAsync(appUser);
 
         // Go through a reset token rather than AddPasswordAsync: this has to work both for an
         // invited user who has no password and for an existing one who has forgotten theirs.
@@ -585,7 +603,7 @@ public class UserProfileService : BaseService, IUserProfileService
     /// built — an email whose only call to action is a broken link is worse than none, and the
     /// administrator has the copyable link on the Edit User page either way.
     /// </summary>
-    private async Task<bool> SendInvitationEmailAsync(ApplicationUser user, UserProfile userProfile)
+    private async Task<bool> SendInvitationEmailAsync(ApplicationUser user, UserProfile userProfile, Guid? organizationId)
     {
         using var l = log.TraceScope();
 
@@ -628,19 +646,20 @@ public class UserProfileService : BaseService, IUserProfileService
         {
             RequestType = BackgroundRequestType.SendEmail,
             Content = emailRequest,
-            OrganizationId = OperationContext.PrimaryOrganizationId
+            OrganizationId = organizationId
         });
 
         l.I($"Invitation email queued for {userProfile.Email}");
         return true;
     }
 
-    // Read-only resolve helper. Takes the caller's repo so it shares the caller's unit of work
+    // Read-only resolve helper. A user outside the administrator's organizations is "not found". Takes the caller's repo so it shares the caller's unit of work
     // (the caller may go on to write in the same repo). Never opens its own.
     private async Task<(UserProfile Profile, ApplicationUser AppUser)> ResolveUserAsync(IQueryRepository repo, string publicId)
     {
         var profile = await repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(publicId)
+            .OfOrganizations(await AdminScope.GetFilterAsync())
             .Select()
             .FirstOrDefaultAsync();
 
@@ -667,7 +686,8 @@ public class UserProfileService : BaseService, IUserProfileService
             .Select()
             .ToListAsync();
 
-        var items = userOrgs.Select(uo => new UserOrganizationItem
+        var filter = await AdminScope.GetFilterAsync();
+        var items = userOrgs.Where(uo => filter.Includes(uo.OrganizationId)).Select(uo => new UserOrganizationItem
         {
             OrganizationId = uo.Organization!.PublicId,
             OrganizationName = uo.Organization.Name,
@@ -679,52 +699,82 @@ public class UserProfileService : BaseService, IUserProfileService
         return ServiceActionResult<List<UserOrganizationItem>>.OK(items);
     }
 
+    /// <summary>
+    /// Replaces the assignments the administrator can see. Assignments to other organizations stay, and so
+    /// does a primary organization among them.
+    /// </summary>
     public async Task<ServiceActionResult<bool>> SetUserOrganizationsAsync(string userId, List<UserOrganizationItem> organizations)
     {
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
         var (_, appUser) = await ResolveUserAsync(repo, userId);
+        await AccessGuard.EnsureCanManageAsync(appUser);
 
-        // Validate exactly one primary
+        var filter = await AdminScope.GetFilterAsync();
+        var existing = await repo.GetUserOrganizationQuery(AuthorizationContext.CurrentProfile)
+            .ByUserId(appUser.Id)
+            .IncludeOrganization()
+            .Select()
+            .AsNoTracking()
+            .ToListAsync();
+        var hidden = existing.Where(uo => !filter.Includes(uo.OrganizationId)).ToList();
+
         var primaryCount = organizations.Count(o => o.IsPrimary);
-        if (organizations.Count > 0 && primaryCount != 1)
+        if (hidden.Any(uo => uo.IsPrimary))
+        {
+            if (primaryCount > 0)
+            {
+                throw new BusinessRuleException(
+                    "The user's primary organization is one you do not manage, so you cannot choose another.");
+            }
+        }
+        else if (organizations.Count > 0 && primaryCount != 1)
+        {
             throw new BusinessRuleException("Exactly one organization must be marked as primary.");
+        }
 
         // Resolve + validate the new assignments before touching the database.
         var userOrgQuery = repo.GetUserOrganizationQuery(AuthorizationContext.CurrentProfile);
         var newAssignments = new List<UserOrganization>();
 
-        if (organizations.Count > 0)
+        void Assign(Guid organizationId, OrganizationAccessScope scope, bool isPrimary)
         {
-            // Resolve org PublicId → Guid
-            var orgPublicIds = organizations.Select(o => o.OrganizationId).ToList();
-            var orgLookup = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
-                .ByPublicIds(orgPublicIds)
-                .Select()
-                .ToDictionaryAsync(o => o.PublicId, o => o.Id);
-
-            foreach (var item in organizations)
-            {
-                if (!orgLookup.TryGetValue(item.OrganizationId, out var orgId))
-                    throw new RecordNotFoundException($"Organization '{item.OrganizationId}' not found.");
-
-                var assignment = userOrgQuery.CreateNew();
-                assignment.UserId = appUser.Id;
-                assignment.OrganizationId = orgId;
-                assignment.Scope = item.Scope;
-                assignment.IsPrimary = item.IsPrimary;
-                newAssignments.Add(assignment);
-            }
-
-            // Update primary organization on ApplicationUser
-            var primaryOrg = organizations.First(o => o.IsPrimary);
-            appUser.PrimaryOrganizationId = orgLookup[primaryOrg.OrganizationId];
+            var assignment = userOrgQuery.CreateNew();
+            assignment.UserId = appUser.Id;
+            assignment.OrganizationId = organizationId;
+            assignment.Scope = scope;
+            assignment.IsPrimary = isPrimary;
+            newAssignments.Add(assignment);
         }
-        else
+
+        // Resolve org PublicId → organization; one the administrator cannot see does not exist for them.
+        var orgPublicIds = organizations.Select(o => o.OrganizationId).ToList();
+        var orgLookup = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
+            .ByPublicIds(orgPublicIds)
+            .OfOrganizations(filter)
+            .Select()
+            .AsNoTracking()
+            .ToDictionaryAsync(o => o.PublicId);
+
+        foreach (var item in organizations)
         {
-            appUser.PrimaryOrganizationId = null;
+            if (!orgLookup.TryGetValue(item.OrganizationId, out var organization))
+                throw new RecordNotFoundException($"Organization '{item.OrganizationId}' not found.");
+
+            Assign(organization.Id, item.Scope, item.IsPrimary);
         }
+
+        await EnsureCanChangeWithChildrenAsync(existing.Except(hidden).ToList(), newAssignments, orgLookup.Values);
+
+        var promoteHidden = organizations.Count == 0 && !hidden.Any(uo => uo.IsPrimary);
+        foreach (var assignment in hidden)
+        {
+            Assign(assignment.OrganizationId, assignment.Scope, assignment.IsPrimary || (promoteHidden && assignment == hidden[0]));
+        }
+
+        // Update primary organization on ApplicationUser
+        appUser.PrimaryOrganizationId = newAssignments.FirstOrDefault(a => a.IsPrimary)?.OrganizationId;
 
         await userOrgQuery.ReplaceForUserAsync(appUser.Id, newAssignments);
         await UserManager.UpdateAsync(appUser);
@@ -734,6 +784,31 @@ public class UserProfileService : BaseService, IUserProfileService
         l.I($"Organization assignments updated for user {userId}.");
 
         return ServiceActionResult<bool>.OK(true);
+    }
+
+    /// <summary>
+    /// "With children" includes organizations added later, so giving it or taking it away needs the same
+    /// access. Being able to see every child that exists today is not enough.
+    /// </summary>
+    private async Task EnsureCanChangeWithChildrenAsync(
+        List<UserOrganization> before, List<UserOrganization> after, IEnumerable<Organization> newOrganizations)
+    {
+        static HashSet<Guid> WithChildren(IEnumerable<UserOrganization> assignments) => assignments
+            .Where(a => a.Scope == OrganizationAccessScope.WithChildren)
+            .Select(a => a.OrganizationId)
+            .ToHashSet();
+
+        var changed = WithChildren(before);
+        changed.SymmetricExceptWith(WithChildren(after));
+
+        foreach (var organization in before.Select(a => a.Organization!).Concat(newOrganizations).DistinctBy(o => o.Id))
+        {
+            if (changed.Contains(organization.Id) && !await AdminScope.HasWithChildrenAsync(organization))
+            {
+                throw new ForbiddenException(
+                    $"You cannot change access to '{organization.Name}' with its children: you do not have it yourself.");
+            }
+        }
     }
 
     public async Task<ServiceActionResult<List<PermissionOverrideItem>>> GetUserPermissionOverridesAsync(string userId)
@@ -765,6 +840,9 @@ public class UserProfileService : BaseService, IUserProfileService
 
         await using var repo = RepositoryFactory.Create();
         var (_, appUser) = await ResolveUserAsync(repo, userId);
+
+        await AccessGuard.EnsureCanManageAccountAsync(appUser);
+        await AccessGuard.EnsureCanSetOverridesAsync(appUser, overrides);
 
         var overrideQuery = repo.GetUserPermissionOverrideQuery(AuthorizationContext.CurrentProfile);
         var newOverrides = new List<UserPermissionOverride>();
@@ -880,17 +958,32 @@ public class UserProfileService : BaseService, IUserProfileService
         return ServiceActionResult<List<EffectivePermissionItem>>.OK(items);
     }
 
+    /// <summary>Own profile, or one the caller's organizations include. Reading a picture needs no permission.</summary>
+    private async Task<UserProfile> ResolvePictureProfileAsync(IQueryRepository repo, string publicId)
+    {
+        var query = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile).ByPublicId(publicId);
+        if (AuthorizationContext.CurrentProfile?.PublicId != publicId)
+            query = query.OfOrganizations(await AdminScope.GetFilterAsync());
+
+        return await query.Select().FirstOrDefaultAsync()
+            ?? throw new RecordNotFoundException("User not found.");
+    }
+
     /// <summary>
     /// A user may change their own picture; changing anyone else's requires Admin.Users.Edit.
-    /// The profile query is organization-scoped, not ownership-scoped, so this check is what
+    /// The profile lookup is organization-scoped, not ownership-scoped, so this check is what
     /// stops one user from replacing a colleague's picture through the API.
     /// </summary>
-    private async Task EnsureCanChangePictureAsync(Guid profileId)
+    private async Task EnsureCanChangePictureAsync(UserProfile profile)
     {
-        if (AuthorizationContext.CurrentProfile?.Id == profileId) return;
+        if (AuthorizationContext.CurrentProfile?.Id == profile.Id) return;
 
         if (!await PermissionService.HasPermissionAsync(PermissionDefinitions.Admin.Users.Edit))
             throw new ForbiddenException("You can only change your own profile picture.");
+
+        var appUser = await UserManager.FindByIdAsync(profile.ApplicationUserId.ToString());
+        if (appUser != null)
+            await AccessGuard.EnsureCanManageAsync(appUser);
     }
 
     public async Task<ServiceActionResult<UserProfileItem>> UploadProfilePictureAsync(string userId, Stream imageStream, string contentType)
@@ -913,11 +1006,9 @@ public class UserProfileService : BaseService, IUserProfileService
 
         await using var repo = RepositoryFactory.Create();
         var profilesQuery = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile);
-        var profile = await profilesQuery.ByPublicId(userId).Select().FirstOrDefaultAsync();
-        if (profile == null)
-            throw new RecordNotFoundException("User not found.");
+        var profile = await ResolvePictureProfileAsync(repo, userId);
 
-        await EnsureCanChangePictureAsync(profile.Id);
+        await EnsureCanChangePictureAsync(profile);
 
         profile.ProfilePicture = picture;
         profile.ProfilePictureContentType = "image/jpeg";
@@ -937,11 +1028,9 @@ public class UserProfileService : BaseService, IUserProfileService
 
         await using var repo = RepositoryFactory.Create();
         var profilesQuery = repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile);
-        var profile = await profilesQuery.ByPublicId(userId).Select().FirstOrDefaultAsync();
-        if (profile == null)
-            throw new RecordNotFoundException("User not found.");
+        var profile = await ResolvePictureProfileAsync(repo, userId);
 
-        await EnsureCanChangePictureAsync(profile.Id);
+        await EnsureCanChangePictureAsync(profile);
 
         profile.ProfilePicture = null;
         profile.ProfilePictureContentType = null;
@@ -958,11 +1047,7 @@ public class UserProfileService : BaseService, IUserProfileService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var profile = await repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(userId).Select().FirstOrDefaultAsync();
-
-        if (profile == null)
-            throw new RecordNotFoundException("User not found.");
+        var profile = await ResolvePictureProfileAsync(repo, userId);
 
         if (profile.ProfilePicture == null || string.IsNullOrEmpty(profile.ProfilePictureContentType))
             throw new RecordNotFoundException("No profile picture found.");
@@ -976,11 +1061,7 @@ public class UserProfileService : BaseService, IUserProfileService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var profile = await repo.GetUserProfilesQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(userId).Select().FirstOrDefaultAsync();
-
-        if (profile == null)
-            throw new RecordNotFoundException("User not found.");
+        var profile = await ResolvePictureProfileAsync(repo, userId);
 
         if (profile.ProfilePictureThumbnail == null || string.IsNullOrEmpty(profile.ProfilePictureContentType))
             throw new RecordNotFoundException("No profile picture found.");

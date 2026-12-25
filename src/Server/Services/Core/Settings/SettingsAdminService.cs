@@ -3,6 +3,8 @@ using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
+using DevInstance.DevCoreApp.Server.Database.Core.Models;
+using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.DevCoreApp.Shared.Model.Core.Settings;
 using DevInstance.DevCoreApp.Shared.Utils.Core;
 using DevInstance.LogScope;
@@ -16,16 +18,22 @@ public class SettingsAdminService : BaseService, ISettingsAdminService
 {
     private readonly ISettingsCacheInvalidator _cacheInvalidator;
     private IScopeLog log;
+    private readonly IAdminScope _adminScope;
+    private readonly IOperationContext _operationContext;
 
     public SettingsAdminService(IScopeManager logManager,
                                 ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
                                 IAuthorizationContext authorizationContext,
-                                ISettingsCacheInvalidator cacheInvalidator)
+                                ISettingsCacheInvalidator cacheInvalidator,
+                                IOperationContext operationContext,
+                                IAdminScope adminScope)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
         _cacheInvalidator = cacheInvalidator;
+        _operationContext = operationContext;
     }
 
     public async Task<ServiceActionResult<List<SettingItem>>> GetAllByScopeAsync(
@@ -39,17 +47,15 @@ public class SettingsAdminService : BaseService, ISettingsAdminService
         switch (scope)
         {
             case "System":
+                await _adminScope.EnsureSystemAdministratorAsync("System settings are for system administrators only.");
                 query = query.SystemOnly();
                 break;
             case "Organization":
-                if (!string.IsNullOrEmpty(organizationId) && Guid.TryParse(organizationId, out var orgGuid))
+                // Without an id: the settings of every organization the administrator can see.
+                query = query.OfOrganizations(await _adminScope.GetFilterAsync()).ByUserId(null);
+                if (!string.IsNullOrEmpty(organizationId))
                 {
-                    query = query.ByOrganizationId(orgGuid).ByUserId(null);
-                }
-                else
-                {
-                    // Return all org-scoped settings (OrganizationId != null, UserId == null)
-                    query = query.ByUserId(null);
+                    query = query.ByOrganizationId(await ResolveOrganizationIdAsync(repo, organizationId));
                 }
                 break;
             case "Tenant":
@@ -101,7 +107,7 @@ public class SettingsAdminService : BaseService, ISettingsAdminService
         var query = repo.GetSettingsQuery(AuthorizationContext.CurrentProfile);
         var setting = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
 
-        if (setting == null)
+        if (setting == null || !await CanEditAsync(setting))
         {
             throw new RecordNotFoundException("Setting not found.");
         }
@@ -136,16 +142,17 @@ public class SettingsAdminService : BaseService, ISettingsAdminService
         switch (item.Scope)
         {
             case "Organization":
-                if (!string.IsNullOrEmpty(item.OrganizationId) && Guid.TryParse(item.OrganizationId, out var orgGuid))
-                {
-                    setting.OrganizationId = orgGuid;
-                }
+                setting.OrganizationId = string.IsNullOrEmpty(item.OrganizationId)
+                    ? _operationContext.PrimaryOrganizationId
+                        ?? throw new BusinessRuleException("Your account is not assigned to an organization.")
+                    : await ResolveOrganizationIdAsync(repo, item.OrganizationId);
                 break;
             case "Tenant":
             case "User":
                 throw new BadRequestException($"The {item.Scope} settings scope is not exposed in the admin UI yet.");
             case "System":
             default:
+                await _adminScope.EnsureSystemAdministratorAsync("System settings are for system administrators only.");
                 // All scope FKs remain null
                 break;
         }
@@ -171,7 +178,7 @@ public class SettingsAdminService : BaseService, ISettingsAdminService
         var query = repo.GetSettingsQuery(AuthorizationContext.CurrentProfile);
         var setting = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
 
-        if (setting == null)
+        if (setting == null || !await CanEditAsync(setting))
         {
             throw new RecordNotFoundException("Setting not found.");
         }
@@ -184,5 +191,28 @@ public class SettingsAdminService : BaseService, ISettingsAdminService
         l.I($"Setting deleted: {cacheCategory}.{cacheKey}");
 
         return ServiceActionResult<bool>.OK(true);
+    }
+
+    /// <summary>
+    /// An organization's own setting, for an administrator who sees that organization. Everything else
+    /// (system, tenant and user values) is for system administrators.
+    /// </summary>
+    private async Task<bool> CanEditAsync(Setting setting) =>
+        await _adminScope.IsSystemAdministratorAsync()
+        || (setting.UserId == null && (await _adminScope.GetFilterAsync()).Includes(setting.OrganizationId));
+
+    /// <summary>The settings API identifies an organization by its internal id.</summary>
+    private async Task<Guid> ResolveOrganizationIdAsync(IQueryRepository repo, string organizationId)
+    {
+        if (Guid.TryParse(organizationId, out var id)
+            && await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
+                .OfOrganizations(await _adminScope.GetFilterAsync())
+                .Select()
+                .AnyAsync(o => o.Id == id))
+        {
+            return id;
+        }
+
+        throw new RecordNotFoundException("Organization not found.");
     }
 }

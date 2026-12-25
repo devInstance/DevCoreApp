@@ -12,6 +12,9 @@ public interface IFeatureFlagQuery : IModelQuery<FeatureFlag, IFeatureFlagQuery>
 {
     IQueryable<FeatureFlag> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IFeatureFlagQuery OfOrganizations(OrganizationFilter filter);
+
     IFeatureFlagQuery ByName(string name);
     IFeatureFlagQuery ByOrganizationId(Guid organizationId);
     IFeatureFlagQuery GlobalOnly();

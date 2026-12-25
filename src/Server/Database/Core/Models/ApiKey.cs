@@ -4,7 +4,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Models.Base;
 
 namespace DevInstance.DevCoreApp.Server.Database.Core.Models;
 
-public class ApiKey : DatabaseEntityObject
+public class ApiKey : DatabaseEntityObject, IOptionallyOrganizationScoped
 {
     public string Name { get; set; } = string.Empty;
     [AuditExclude]

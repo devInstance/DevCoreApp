@@ -22,16 +22,19 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.FeatureFlags;
 public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
 {
     private IScopeLog log;
+    private readonly IAdminScope _adminScope;
     private readonly IFeatureFlagService? featureFlagService;
 
     public FeatureFlagAdminService(IScopeManager logManager,
                                     ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
                                     IAuthorizationContext authorizationContext,
+                                    IAdminScope adminScope,
                                     IFeatureFlagService? featureFlagService = null)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
         this.featureFlagService = featureFlagService;
     }
 
@@ -41,7 +44,8 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var query = repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile);
+        var query = repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await _adminScope.GetFilterAsync());
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -73,6 +77,7 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
         await using var repo = RepositoryFactory.Create();
         var flag = await repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
             .Select()
             .Include(ff => ff.Organization)
             .FirstOrDefaultAsync();
@@ -93,7 +98,7 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
         var query = repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile);
         var flag = query.CreateNew();
         flag.ToRecord(item);
-        flag.OrganizationId = await ResolveOrganizationIdAsync(repo, item.OrganizationId);
+        flag.OrganizationId = await _adminScope.ResolveOrganizationIdAsync(item.OrganizationId);
 
         await query.AddAsync(flag);
         featureFlagService?.InvalidateCache(flag.Name);
@@ -110,7 +115,9 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile);
-        var flag = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
+        var flag = await query.ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (flag == null)
         {
@@ -119,7 +126,7 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
 
         var oldName = flag.Name;
         flag.ToRecord(item);
-        flag.OrganizationId = await ResolveOrganizationIdAsync(repo, item.OrganizationId);
+        flag.OrganizationId = await _adminScope.ResolveOrganizationIdAsync(item.OrganizationId, flag.OrganizationId);
         await query.UpdateAsync(flag);
         featureFlagService?.InvalidateCache(oldName);
         if (!string.Equals(oldName, flag.Name, StringComparison.Ordinal))
@@ -137,7 +144,9 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile);
-        var flag = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
+        var flag = await query.ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (flag == null)
         {
@@ -152,26 +161,11 @@ public class FeatureFlagAdminService : BaseService, IFeatureFlagAdminService
         return ServiceActionResult<bool>.OK(true);
     }
 
-    private async Task<Guid?> ResolveOrganizationIdAsync(IQueryRepository repo, string? organizationPublicId)
-    {
-        if (string.IsNullOrWhiteSpace(organizationPublicId))
-            return null;
-
-        var organization = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(organizationPublicId)
-            .Select()
-            .FirstOrDefaultAsync();
-
-        if (organization == null)
-            throw new RecordNotFoundException("Organization not found.");
-
-        return organization.Id;
-    }
-
     private async Task<Server.Database.Core.Models.FeatureFlag> LoadFlagAsync(IQueryRepository repo, string publicId)
     {
         return await repo.GetFeatureFlagQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(publicId)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
             .Select()
             .Include(ff => ff.Organization)
             .FirstAsync();

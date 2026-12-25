@@ -60,6 +60,12 @@ public class CoreFeatureFlagQuery : CoreDatabaseObjectQuery<FeatureFlag, CoreFea
         return this;
     }
 
+    public IFeatureFlagQuery OfOrganizations(OrganizationFilter filter)
+    {
+        currentQuery = currentQuery.OfOrganizations(filter);
+        return this;
+    }
+
     public IFeatureFlagQuery Clone()
     {
         return new CoreFeatureFlagQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

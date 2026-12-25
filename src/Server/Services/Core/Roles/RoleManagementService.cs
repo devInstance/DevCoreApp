@@ -2,6 +2,7 @@ using DevInstance.DevCoreApp.Shared.Utils.Core;
 using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.BlazorToolkit.Tools;
+using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
@@ -25,20 +26,34 @@ public class RoleManagementService : IRoleManagementService
     private readonly IScopeLog log;
     private readonly RoleManager<ApplicationRole> _roleManager;
     private readonly IQueryRepositoryFactory _repositoryFactory;
+    private readonly IAdminScope _adminScope;
+    private readonly IPermissionService _permissionService;
 
     public RoleManagementService(
         IScopeManager logManager,
         RoleManager<ApplicationRole> roleManager,
-        IQueryRepositoryFactory repositoryFactory)
+        IQueryRepositoryFactory repositoryFactory,
+        IAdminScope adminScope,
+        IPermissionService permissionService)
     {
         log = logManager.CreateLogger(this);
         _roleManager = roleManager;
         _repositoryFactory = repositoryFactory;
+        _adminScope = adminScope;
+        _permissionService = permissionService;
     }
+
+    /// <summary>
+    /// A role is shared by every organization, so its definition is not one organization's business. The list
+    /// of permissions stays open to anyone with Admin.Roles.View: the user page needs it for overrides.
+    /// </summary>
+    private Task EnsureSystemAdministratorAsync() =>
+        _adminScope.EnsureSystemAdministratorAsync("Role definitions are for system administrators only.");
 
     public async Task<ServiceActionResult<PagedList<RoleItem>>> GetRolesAsync(int? top, int? page, string[]? sortBy, string? search)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         var query = _roleManager.Roles;
 
@@ -86,6 +101,7 @@ public class RoleManagementService : IRoleManagementService
     public async Task<ServiceActionResult<RoleItem>> GetRoleAsync(string roleId)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         if (!Guid.TryParse(roleId, out var guid))
             throw new RecordNotFoundException("Role not found.");
@@ -110,6 +126,7 @@ public class RoleManagementService : IRoleManagementService
     public async Task<ServiceActionResult<RoleItem>> CreateRoleAsync(RoleItem item)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         var existing = await _roleManager.FindByNameAsync(item.Name);
         if (existing != null)
@@ -140,6 +157,7 @@ public class RoleManagementService : IRoleManagementService
     public async Task<ServiceActionResult<RoleItem>> UpdateRoleAsync(string roleId, RoleItem item)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         var role = await _roleManager.FindByIdAsync(roleId);
         if (role == null)
@@ -187,6 +205,7 @@ public class RoleManagementService : IRoleManagementService
     public async Task<ServiceActionResult<bool>> DeleteRoleAsync(string roleId)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         var role = await _roleManager.FindByIdAsync(roleId);
         if (role == null)
@@ -239,6 +258,7 @@ public class RoleManagementService : IRoleManagementService
     public async Task<ServiceActionResult<List<string>>> GetRolePermissionKeysAsync(string roleId)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         if (!Guid.TryParse(roleId, out var guid))
             throw new RecordNotFoundException("Role not found.");
@@ -256,6 +276,7 @@ public class RoleManagementService : IRoleManagementService
     public async Task<ServiceActionResult<bool>> SetRolePermissionsAsync(string roleId, RolePermissionsRequest request)
     {
         using var l = log.TraceScope();
+        await EnsureSystemAdministratorAsync();
 
         if (!Guid.TryParse(roleId, out var guid))
             throw new RecordNotFoundException("Role not found.");
@@ -267,8 +288,16 @@ public class RoleManagementService : IRoleManagementService
         if (role.IsSystemRole)
             throw new BusinessRuleException("Permissions for system roles are managed automatically and cannot be modified.");
 
-        // Full replace: remove existing, add new
         await using var repo = _repositoryFactory.Create();
+
+        // Only what is added: an administrator may still edit a role that already holds more.
+        var current = await repo.GetRolePermissionQuery(null!).GetPermissionKeysForRoleIdAsync(guid);
+        var own = await _permissionService.GetEffectivePermissionsAsync();
+        var missing = request.PermissionKeys.Except(current).Where(key => !own.Contains(key)).ToList();
+        if (missing.Count > 0)
+            throw new ForbiddenException($"You cannot give permissions that you do not have: {string.Join(", ", missing)}.");
+
+        // Full replace: remove existing, add new
         await repo.GetRolePermissionQuery(null!)
             .ReplaceRolePermissionsAsync(guid, request.PermissionKeys);
 

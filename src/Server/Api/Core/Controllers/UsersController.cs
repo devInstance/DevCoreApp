@@ -25,11 +25,11 @@ public class UsersController : ApiControllerBase
     public Task<ActionResult<PagedList<UserProfileItem>>> GetListAsync([FromQuery] ListQuery query)
         => HandleServiceAsync(() => _service.GetListAsync(query.Top, query.Page, query.SortBy, query.Search));
 
-    /// <summary>Roles an administrator may assign (Owner excluded).</summary>
+    /// <summary>Roles the administrator may assign (Owner excluded).</summary>
     [HttpGet("roles")]
     [Authorize(Policy = PermissionDefinitions.Admin.Users.View)]
-    public ActionResult<List<string>> GetAvailableRoles()
-        => HandleService(() => _service.GetAvailableRoles());
+    public Task<ActionResult<List<string>>> GetAvailableRolesAsync()
+        => HandleServiceAsync(() => _service.GetAvailableRolesAsync());
 
     [HttpGet("{id}")]
     [Authorize(Policy = PermissionDefinitions.Admin.Users.View)]

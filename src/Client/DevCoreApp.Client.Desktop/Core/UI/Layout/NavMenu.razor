@@ -1,5 +1,7 @@
 @using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags
+@using DevInstance.DevCoreApp.Client.Services.Core.Auth
 @inject DesktopExtensions Extensions
+@inject ICurrentUserState CurrentUser
 
 <div class="sidebar-nav">
     <nav class="nav flex-column">
@@ -38,12 +40,16 @@
                         </div>
                     </AuthorizeView>
                     <AuthorizeView Context="item" Policy="Admin.Roles.Edit">
+                        @* Roles are shared by every organization, so the API refuses anyone else. *@
+                        @if (CurrentUser.User?.IsSystemAdministrator == true)
+                        {
                         <div class="nav-item">
                             <NavLink class="nav-link" href="admin/roles">
                                 <i class="bi bi-shield-lock me-2"></i>
                                 <span>Roles</span>
                             </NavLink>
                         </div>
+                        }
                     </AuthorizeView>
                     <AuthorizeView Context="item" Policy="Admin.Organizations.Edit">
                         <div class="nav-item">

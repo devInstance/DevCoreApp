@@ -54,6 +54,12 @@ public class CoreApiKeyQuery : CoreDatabaseObjectQuery<ApiKey, CoreApiKeyQuery>,
         return this;
     }
 
+    public IApiKeyQuery OfOrganizations(OrganizationFilter filter)
+    {
+        currentQuery = currentQuery.OfOrganizations(filter);
+        return this;
+    }
+
     public IApiKeyQuery Clone()
     {
         return new CoreApiKeyQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

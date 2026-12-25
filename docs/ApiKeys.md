@@ -283,6 +283,8 @@ The service:
 - de-duplicates them
 - stores the final list in sorted order
 
+A permission that the creator does not have is refused (`403`).
+
 ### If scopes are left empty
 
 The service snapshots the creator’s current effective permissions by:
@@ -333,6 +335,10 @@ Today it primarily provides:
 - administrative grouping
 - future-proofing for org-aware integrations
 - parity with other org-capable features in the starter
+
+It also decides who sees the key: administrators manage the keys of their visible organizations, and a key without an organization is for
+[system administrators](OperationContext.md#administration-scope). A key created without one goes to the creator's primary organization,
+unless they are a system administrator.
 
 ### What it does not currently do by itself
 

@@ -27,6 +27,12 @@ Database/Core/
 - A **shared** query needs a `Get{Entity}Query(...)` method in `IQueryRepository` and `CoreQueryRepository`. A **product** query
   needs neither: call `repo.GetQuery<IInvoiceQuery>(profile)` ([`docs/ExtensionPoints.md`](../../../../docs/ExtensionPoints.md)).
 
+## Optional organization
+
+An entity that belongs to an organization **or** to the installation implements `IOptionallyOrganizationScoped` (nullable
+`OrganizationId`), not `IOrganizationScoped`. It gets **no global filter and no stamping**. Give its query `OfOrganizations(OrganizationFilter)`,
+and call it in every administration service: [`docs/OperationContext.md`](../../../../docs/OperationContext.md#administration-scope).
+
 ## Search
 
 `Search(string search)` splits the text into words and requires **every word to match some column**:

@@ -4,7 +4,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Models.Base;
 
 namespace DevInstance.DevCoreApp.Server.Database.Core.Models;
 
-public class FeatureFlag : DatabaseObject
+public class FeatureFlag : DatabaseObject, IOptionallyOrganizationScoped
 {
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }

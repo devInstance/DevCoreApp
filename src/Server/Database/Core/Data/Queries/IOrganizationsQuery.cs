@@ -12,6 +12,9 @@ public interface IOrganizationsQuery : IModelQuery<Organization, IOrganizationsQ
         IQSortable<IOrganizationsQuery>
 {
     IQueryable<Organization> Select();
+
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IOrganizationsQuery OfOrganizations(OrganizationFilter filter);
     IOrganizationsQuery ByParentId(Guid? parentId);
     IOrganizationsQuery ByPathPrefix(string pathPrefix);
     IOrganizationsQuery ByPublicIds(IEnumerable<string> publicIds);

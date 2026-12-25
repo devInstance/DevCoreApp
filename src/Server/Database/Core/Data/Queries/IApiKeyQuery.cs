@@ -13,6 +13,9 @@ public interface IApiKeyQuery : IModelQuery<ApiKey, IApiKeyQuery>,
 {
     IQueryable<ApiKey> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IApiKeyQuery OfOrganizations(OrganizationFilter filter);
+
     IApiKeyQuery ByKeyHash(string keyHash);
     IApiKeyQuery ByCreatedById(Guid userId);
     IApiKeyQuery ActiveOnly();

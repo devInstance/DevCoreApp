@@ -115,6 +115,10 @@ public class AuditInterceptor : SaveChangesInterceptor
             {
                 auditEntry.OrganizationId = scoped.OrganizationId;
             }
+            else if (entry.Entity is IOptionallyOrganizationScoped optional)
+            {
+                auditEntry.OrganizationId = optional.OrganizationId;
+            }
 
             var excludedProperties = new HashSet<string>();
             foreach (var prop in entry.Metadata.GetProperties())

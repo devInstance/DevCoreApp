@@ -25,17 +25,23 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.ApiKeys;
 public class ApiKeyAdminService : BaseService, IApiKeyAdminService
 {
     private IScopeLog log;
+    private readonly IAdminScope _adminScope;
     private readonly IApiKeyPermissionSnapshotService permissionSnapshotService;
+    private readonly IPermissionService permissionService;
 
     public ApiKeyAdminService(IScopeManager logManager,
                                ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
                                IAuthorizationContext authorizationContext,
-                               IApiKeyPermissionSnapshotService permissionSnapshotService)
+                               IApiKeyPermissionSnapshotService permissionSnapshotService,
+                               IPermissionService permissionService,
+                               IAdminScope adminScope)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
         this.permissionSnapshotService = permissionSnapshotService;
+        this.permissionService = permissionService;
     }
 
     public async Task<ServiceActionResult<PagedList<ApiKeyItem>>> GetKeysAsync(
@@ -44,7 +50,8 @@ public class ApiKeyAdminService : BaseService, IApiKeyAdminService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var query = repo.GetApiKeyQuery(AuthorizationContext.CurrentProfile);
+        var query = repo.GetApiKeyQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await _adminScope.GetFilterAsync());
 
         if (!string.IsNullOrEmpty(search))
             query = query.Search(search);
@@ -83,7 +90,7 @@ public class ApiKeyAdminService : BaseService, IApiKeyAdminService
         var apiKey = query.CreateNew();
         apiKey.ToRecord(item);
         apiKey.Scopes = await ResolveScopesAsync(item.Scopes);
-        apiKey.OrganizationId = await ResolveOrganizationIdAsync(repo, item.OrganizationId);
+        apiKey.OrganizationId = await _adminScope.ResolveOrganizationIdAsync(item.OrganizationId);
         apiKey.KeyHash = keyHash;
         apiKey.Prefix = prefix;
         apiKey.CreatedById = AuthorizationContext.CurrentProfile.Id;
@@ -106,7 +113,9 @@ public class ApiKeyAdminService : BaseService, IApiKeyAdminService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetApiKeyQuery(AuthorizationContext.CurrentProfile);
-        var apiKey = await query.ByPublicId(id).Select().FirstOrDefaultAsync();
+        var apiKey = await query.ByPublicId(id)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (apiKey == null)
             throw new RecordNotFoundException("API key not found.");
@@ -131,39 +140,36 @@ public class ApiKeyAdminService : BaseService, IApiKeyAdminService
 
     private async Task<List<string>> ResolveScopesAsync(List<string>? requestedScopes)
     {
+        // At run time a key never exceeds its owner's current permissions. Checked here too, so that a scope
+        // the owner lacks today does not start to work when the owner gets the permission, and a request
+        // signed with a limited key cannot create a stronger one.
+        var own = await permissionService.GetEffectivePermissionsAsync();
+
         if (requestedScopes != null && requestedScopes.Count > 0)
         {
-            return requestedScopes
+            var scopes = requestedScopes
                 .Where(scope => !string.IsNullOrWhiteSpace(scope))
                 .Select(scope => scope.Trim())
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(scope => scope, StringComparer.Ordinal)
                 .ToList();
+
+            var missing = scopes.Where(scope => !own.Contains(scope)).ToList();
+            if (missing.Count > 0)
+                throw new ForbiddenException($"You cannot give a key permissions that you do not have: {string.Join(", ", missing)}.");
+
+            return scopes;
         }
 
-        return await permissionSnapshotService.GetEffectivePermissionsAsync(AuthorizationContext.CurrentProfile.Id);
-    }
-
-    private async Task<Guid?> ResolveOrganizationIdAsync(IQueryRepository repo, string? organizationPublicId)
-    {
-        if (string.IsNullOrWhiteSpace(organizationPublicId))
-            return null;
-
-        var organization = await repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile)
-            .ByPublicId(organizationPublicId)
-            .Select()
-            .FirstOrDefaultAsync();
-
-        if (organization == null)
-            throw new RecordNotFoundException("Organization not found.");
-
-        return organization.Id;
+        var snapshot = await permissionSnapshotService.GetEffectivePermissionsAsync(AuthorizationContext.CurrentProfile.Id);
+        return snapshot.Where(own.Contains).ToList();
     }
 
     private async Task<Database.Core.Models.ApiKey> LoadKeyAsync(IQueryRepository repo, string publicId)
     {
         return await repo.GetApiKeyQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(publicId)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
             .Select()
             .Include(ak => ak.CreatedBy)
             .Include(ak => ak.Organization)

@@ -10,6 +10,8 @@ public class BackgroundTask : DatabaseObject, IOrganizationScoped
 
     public string TaskType { get; set; } = string.Empty;
 
+    /// <summary>Holds the whole message for an email task, so it stays out of the audit log.</summary>
+    [AuditExclude]
     public string Payload { get; set; } = string.Empty;
 
     public BackgroundTaskStatus Status { get; set; }

@@ -52,6 +52,10 @@ public class ImportDataTaskHandler : IBackgroundTaskHandler
 
         try
         {
+            // As the user who started it: an import may create users, and nobody may give more access than they have.
+            if (session.CreatedById is { } createdById)
+                await scopedProvider.GetRequiredService<IBackgroundUserSession>().ActAsAsync(createdById);
+
             var importExportService = scopedProvider.GetRequiredService<IImportExportService>();
 
             if (importExportService is ImportExportService concreteService)

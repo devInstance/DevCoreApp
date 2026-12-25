@@ -127,8 +127,8 @@ Tenant rows exist in the data model, but runtime tenant context resolution is no
 
 The admin settings page currently exposes only:
 
-- `System`
-- `Organization`
+- `System`, for [system administrators](OperationContext.md#administration-scope) only (`403` for others)
+- `Organization`, for the administrator's visible organizations. A new setting goes to their primary organization unless one is named
 
 The tenant tab was removed because it was present in the UI before the actual tenant-resolution behavior was implemented.
 

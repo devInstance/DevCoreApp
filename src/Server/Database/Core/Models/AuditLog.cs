@@ -16,7 +16,7 @@ public enum AuditSource
     Database = 1
 }
 
-public class AuditLog : DatabaseBaseObject
+public class AuditLog : DatabaseBaseObject, IOptionallyOrganizationScoped
 {
     public Guid? OrganizationId { get; set; }
     public string TableName { get; set; } = string.Empty;

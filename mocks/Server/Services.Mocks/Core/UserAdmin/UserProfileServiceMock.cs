@@ -82,8 +82,9 @@ public class UserProfileServiceMock : IUserProfileService
         return ServiceActionResult<UserProfileItem>.OK(item);
     }
 
-    public ServiceActionResult<List<string>> GetAvailableRoles()
+    public async Task<ServiceActionResult<List<string>>> GetAvailableRolesAsync()
     {
+        await Task.Yield();
         return ServiceActionResult<List<string>>.OK(new List<string>
         {
             ApplicationRoles.Admin,

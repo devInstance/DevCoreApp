@@ -52,11 +52,50 @@ await using var repo = RepositoryFactory.CreateSystem();   // this repository on
   and for a notification recipient's own preferences and unread count.
 - Do not use it to answer a user's query. When it finds work that belongs to one organization, do that work in a normal unit of work
   in that organization, as `BackgroundTaskWorker` does for each handler.
-- Only organization-scoped entities are filtered. Users, organizations, email logs, webhooks, API keys and settings are not.
+- Only organization-scoped entities are filtered. Users, organizations, email logs, webhooks, API keys, feature flags, settings and audit
+  logs are not: their administration services filter with [`IAdminScope`](#administration-scope).
 - Inserts need no system scope, but do need an organization: `OrganizationStampInterceptor` refuses a row without one.
 
 An Owner is not a special case. `/setup` assigns the root organization with its children and refuses to create the account if there is none;
 `OwnerOrganizationSeeder` gives the same assignment at startup to an Owner who has no organization.
+
+## Administration scope
+
+A permission says what an administrator may do. `IAdminScope` (`Services/Core/Authentication`) says where. It is for tables without the
+global filter: users, organizations, and entities whose organization is optional (`IOptionallyOrganizationScoped`).
+
+| Caller | `GetFilterAsync()` |
+|---|---|
+| **System administrator**: assigned to the root organization *with its children*, as `/setup` does for the Owner | Every row, including those without an organization |
+| Anyone else | Rows of their visible organizations |
+
+```csharp
+var key = await repo.GetApiKeyQuery(profile).ByPublicId(id)
+    .OfOrganizations(await _adminScope.GetFilterAsync())
+    .Select().FirstOrDefaultAsync();      // null, so 404, for another organization's key
+```
+
+- Filter every query that answers an administrator: lists, counts, single rows, and the row an update or delete loads.
+- `ResolveOrganizationIdAsync` gives the organization to store on a row. A row saved without one goes to the administrator's primary
+  organization; only a system administrator creates rows of the installation.
+- `EnsureSystemAdministratorAsync` guards what every organization shares: role definitions and system settings. The permission is still needed.
+- An assignment to the root *without* children does not make a system administrator.
+
+**Users.** `IUserAccessGuard` decides who may be changed. A user outside the visible organizations is 404; the rules below are 403.
+
+| Action | Needs |
+|---|---|
+| Edit the name, or assignments in visible organizations | The user has no permission or privileged role that the administrator lacks |
+| Change email, password, role or overrides, delete, get the invitation link | The same, and the administrator covers **every** organization of the user |
+| Grant a role | The administrator has all its permissions. Only an Owner gives Owner; only an Owner or Admin gives Admin |
+| Set overrides | The administrator has every permission the user ends up with, so removing a denial counts |
+| Give or remove access *with children* | The administrator has that organization with its children |
+
+Assignments the administrator cannot see are kept when they save the others. Organizations can be added or moved only below one the
+administrator has with its children, and only a system administrator adds one without a parent.
+
+**Background tasks** have no user. A handler that calls these services first calls `IBackgroundUserSession.ActAsAsync(profileId)`, as
+`ImportDataTaskHandler` does. It loads that user's current permissions and keeps the task's organization.
 
 ## Implementations
 

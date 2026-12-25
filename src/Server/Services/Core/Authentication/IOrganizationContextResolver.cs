@@ -24,4 +24,10 @@ public interface IOrganizationContextResolver
     /// Call this when a user's organization assignments change.
     /// </summary>
     void InvalidateCache(Guid userId);
+
+    /// <summary>
+    /// Invalidates every user's context. Call this when the organization tree changes, because that
+    /// changes what an assignment with children includes.
+    /// </summary>
+    void InvalidateAll();
 }

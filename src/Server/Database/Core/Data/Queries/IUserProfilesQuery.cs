@@ -12,6 +12,9 @@ public interface IUserProfilesQuery : IModelQuery<UserProfile, IUserProfilesQuer
 {
     IQueryable<UserProfile> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IUserProfilesQuery OfOrganizations(OrganizationFilter filter);
+
     IUserProfilesQuery ByLastName(string lastName);
     IUserProfilesQuery ById(Guid id);
     IUserProfilesQuery ByApplicationUserId(Guid id);

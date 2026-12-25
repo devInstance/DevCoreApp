@@ -4,6 +4,7 @@ using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 using DevInstance.DevCoreApp.Server.Services.Core.Background;
 using DevInstance.DevCoreApp.Server.Services.Core.Background.Requests;
+using DevInstance.DevCoreApp.Server.Services.Core.Notifications.Templates;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
@@ -25,7 +26,7 @@ public class EmailLogService : BaseService, IEmailLogService
 {
     private IBackgroundWorker BackgroundWorker { get; }
 
-    private readonly IOperationContext OperationContext;
+    private readonly IAdminScope _adminScope;
 
     private IScopeLog log;
 
@@ -34,12 +35,12 @@ public class EmailLogService : BaseService, IEmailLogService
                               IQueryRepositoryFactory repositoryFactory,
                            IAuthorizationContext authorizationContext,
                            IBackgroundWorker backgroundWorker,
-                           IOperationContext operationContext)
+                           IAdminScope adminScope)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
         BackgroundWorker = backgroundWorker;
-        OperationContext = operationContext;
     }
 
     public async Task<ServiceActionResult<PagedList<EmailLogItem>>> GetAllAsync(
@@ -50,7 +51,8 @@ public class EmailLogService : BaseService, IEmailLogService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
-        var query = repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile);
+        var query = repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await _adminScope.GetFilterAsync());
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -79,7 +81,8 @@ public class EmailLogService : BaseService, IEmailLogService
         var totalCount = await query.Clone().Select().CountAsync();
         var emailLogs = await query.Paginate(top, page).Select().ToListAsync();
 
-        var items = emailLogs.Select(e => e.ToView()).ToArray();
+        var isSystemAdministrator = await _adminScope.IsSystemAdministratorAsync();
+        var items = emailLogs.Select(e => ToView(e, isSystemAdministrator)).ToArray();
 
         string[] sortBy = !string.IsNullOrEmpty(sortField)
             ? new[] { (isAsc == false ? "-" : "") + sortField }
@@ -109,6 +112,7 @@ public class EmailLogService : BaseService, IEmailLogService
         await using var repo = RepositoryFactory.Create();
         var emailLog = await repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile)
             .ByPublicId(publicId)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
             .Select()
             .FirstOrDefaultAsync();
 
@@ -117,7 +121,22 @@ public class EmailLogService : BaseService, IEmailLogService
             throw new RecordNotFoundException("Email log entry not found.");
         }
 
-        return ServiceActionResult<EmailLogItem>.OK(emailLog.ToView());
+        return ServiceActionResult<EmailLogItem>.OK(ToView(emailLog, await _adminScope.IsSystemAdministratorAsync()));
+    }
+
+    /// <summary>
+    /// Whoever opens an invitation or password-reset link gets the account, and an administrator may see the
+    /// mail of users with more access than their own. So only a system administrator reads the text.
+    /// </summary>
+    private static EmailLogItem ToView(EmailLog emailLog, bool isSystemAdministrator)
+    {
+        var item = emailLog.ToView();
+        if (!isSystemAdministrator && EmailTemplateName.GivesAccountAccess(emailLog.TemplateName))
+        {
+            item.IsHtml = false;
+            item.Content = "Not shown: this email contains a link or code that gives access to the account.";
+        }
+        return item;
     }
 
     public Task<ServiceActionResult<EmailLogItem>> AddAsync(EmailLogItem item)
@@ -136,14 +155,16 @@ public class EmailLogService : BaseService, IEmailLogService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile);
-        var emailLog = await query.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+        var emailLog = await query.ByPublicId(publicId)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (emailLog == null)
         {
             throw new RecordNotFoundException("Email log entry not found.");
         }
 
-        var view = emailLog.ToView();
+        var view = ToView(emailLog, await _adminScope.IsSystemAdministratorAsync());
         await query.RemoveAsync(emailLog);
         l.I($"Email log entry {publicId} deleted.");
 
@@ -155,10 +176,11 @@ public class EmailLogService : BaseService, IEmailLogService
         using var l = log.TraceScope();
 
         await using var repo = RepositoryFactory.Create();
+        var filter = await _adminScope.GetFilterAsync();
         foreach (var publicId in publicIds)
         {
             var query = repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile);
-            var emailLog = await query.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+            var emailLog = await query.ByPublicId(publicId).OfOrganizations(filter).Select().FirstOrDefaultAsync();
 
             if (emailLog != null)
             {
@@ -176,7 +198,9 @@ public class EmailLogService : BaseService, IEmailLogService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile);
-        var emailLog = await query.ByPublicId(publicId).Select().FirstOrDefaultAsync();
+        var emailLog = await query.ByPublicId(publicId)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
+            .Select().FirstOrDefaultAsync();
 
         if (emailLog == null)
         {
@@ -207,7 +231,7 @@ public class EmailLogService : BaseService, IEmailLogService
         {
             RequestType = BackgroundRequestType.SendEmail,
             Content = emailRequest,
-            OrganizationId = OperationContext.PrimaryOrganizationId
+            OrganizationId = emailLog.OrganizationId
         });
 
         l.I($"Email log entry {publicId} re-queued for sending.");
@@ -221,6 +245,7 @@ public class EmailLogService : BaseService, IEmailLogService
 
         await using var repo = RepositoryFactory.Create();
         var query = repo.GetEmailLogQuery(AuthorizationContext.CurrentProfile)
+            .OfOrganizations(await _adminScope.GetFilterAsync())
             .ByStatus(EmailLogStatus.Failed);
 
         if (!string.IsNullOrEmpty(search))
@@ -264,7 +289,7 @@ public class EmailLogService : BaseService, IEmailLogService
             {
                 RequestType = BackgroundRequestType.SendEmail,
                 Content = emailRequest,
-                OrganizationId = OperationContext.PrimaryOrganizationId
+                OrganizationId = emailLog.OrganizationId
             });
 
             count++;

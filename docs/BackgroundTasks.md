@@ -358,7 +358,8 @@ await worker.SubmitAsync(new BackgroundRequestItem
 A product registers its handler in an `IAppModule` ([ExtensionPoints.md](ExtensionPoints.md)), not in `Program.cs`.
 
 Each run gets its own DI scope, and its `IOperationContext` is the task's organization. Queries in the handler see only that
-organization, and new rows belong to it.
+organization, and new rows belong to it. It has no user and no permissions. A handler that acts for one calls
+`IBackgroundUserSession.ActAsAsync` first ([OperationContext.md](OperationContext.md#administration-scope)).
 
 ## Admin UI
 

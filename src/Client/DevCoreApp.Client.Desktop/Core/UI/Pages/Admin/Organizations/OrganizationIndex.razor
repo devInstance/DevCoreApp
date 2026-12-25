@@ -1,5 +1,6 @@
 @page "/admin/organizations"
 @attribute [Authorize(Policy = "Admin.Organizations.Edit")]
+@inject DevInstance.DevCoreApp.Client.Services.Core.Auth.ICurrentUserState CurrentUser
 
 <PageTitle>Organizations</PageTitle>
 
@@ -35,7 +36,7 @@
         <div class="card-body">
             @if (TreeData != null && TreeData.Count > 0)
             {
-                @RenderTreeLevel(TreeData.Where(o => o.Level == 0).ToList(), TreeData)
+                @RenderTreeLevel(TopOrganizations(TreeData), TreeData)
             }
             else if (!Host.InProgress)
             {
@@ -211,7 +212,7 @@ else
                         <div class="mb-3">
                             <label class="form-label">Parent Organization</label>
                             <select class="form-select" @bind="SelectedParentId">
-                                <option value="">(Root - no parent)</option>
+                                <option value="">@(CurrentUser.User?.IsSystemAdministrator == true ? "(Root - no parent)" : "Select a parent...")</option>
                                 @if (TreeData != null)
                                 {
                                     @foreach (var org in TreeData.Where(o => o.IsActive))
@@ -332,6 +333,11 @@ else
 }
 
 @code {
+    /// <summary>Where the tree starts: the root for the Owner, the user's own organizations for anyone else.</summary>
+    private static List<DevInstance.DevCoreApp.Shared.Model.Core.Organizations.OrganizationItem> TopOrganizations(
+        List<DevInstance.DevCoreApp.Shared.Model.Core.Organizations.OrganizationItem> all) =>
+        all.Where(o => all.All(parent => parent.Id != o.ParentId)).ToList();
+
     private RenderFragment RenderTreeLevel(List<DevInstance.DevCoreApp.Shared.Model.Core.Organizations.OrganizationItem> roots,
                                            List<DevInstance.DevCoreApp.Shared.Model.Core.Organizations.OrganizationItem> allOrgs) => __builder =>
     {

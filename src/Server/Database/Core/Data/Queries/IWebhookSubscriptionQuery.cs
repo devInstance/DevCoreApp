@@ -12,6 +12,9 @@ public interface IWebhookSubscriptionQuery : IModelQuery<WebhookSubscription, IW
 {
     IQueryable<WebhookSubscription> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IWebhookSubscriptionQuery OfOrganizations(OrganizationFilter filter);
+
     IWebhookSubscriptionQuery ByEventType(string eventType);
     IWebhookSubscriptionQuery ActiveOnly();
 }

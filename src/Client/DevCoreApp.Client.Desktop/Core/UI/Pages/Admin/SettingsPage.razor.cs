@@ -1,4 +1,5 @@
 using DevInstance.BlazorToolkit.Services;
+using DevInstance.DevCoreApp.Client.Services.Core.Auth;
 using DevInstance.DevCoreApp.Client.Services.Core.Settings;
 using DevInstance.DevCoreApp.Shared.Model.Core.Settings;
 using Microsoft.AspNetCore.Components;
@@ -13,12 +14,18 @@ public partial class SettingsPage
     [Inject]
     private ISettingsAdminService SettingsAdminService { get; set; } = default!;
 
+    [Inject]
+    private ICurrentUserState CurrentUser { get; set; } = default!;
+
     [CascadingParameter]
     private IServiceExecutionHost Host { get; set; } = default!;
 
     private List<SettingItem>? Settings { get; set; }
     private IEnumerable<IGrouping<string, SettingItem>> GroupedSettings =>
         Settings?.GroupBy(s => s.Category).OrderBy(g => g.Key) ?? Enumerable.Empty<IGrouping<string, SettingItem>>();
+
+    /// <summary>System settings are for system administrators; the server refuses them to anyone else.</summary>
+    private bool IsSystemAdministrator => CurrentUser.User?.IsSystemAdministrator == true;
 
     private string CurrentScope { get; set; } = ScopeSystem;
     private string SearchTerm { get; set; } = string.Empty;
@@ -39,6 +46,7 @@ public partial class SettingsPage
 
     protected override async Task OnInitializedAsync()
     {
+        CurrentScope = IsSystemAdministrator ? ScopeSystem : ScopeOrganization;
         await LoadSettings();
     }
 

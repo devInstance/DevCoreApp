@@ -37,6 +37,9 @@ A percentage on an organization's record is ignored.
 
 `Admin.FeatureFlags.View`, `.Create`, `.Edit` and `.Delete`. The API checks each one.
 
+Administrators manage the records of their visible organizations. Records without an organization apply to everyone, so they are for
+[system administrators](OperationContext.md#administration-scope).
+
 ## Caching
 
 Values are cached in memory for five minutes. Changes on the admin page clear the cache of that server at once. With several

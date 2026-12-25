@@ -1,6 +1,7 @@
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
+using DevInstance.DevCoreApp.Server.Services.Core.Background.Tasks;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
 using DevInstance.DevCoreApp.Shared.Model.Core.BackgroundTasks;
@@ -19,14 +20,17 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.BackgroundTasks;
 public class JobDashboardService : BaseService, IJobDashboardService
 {
     private IScopeLog log;
+    private readonly IAdminScope _adminScope;
 
     public JobDashboardService(IScopeManager logManager,
                                ITimeProvider timeProvider,
                               IQueryRepositoryFactory repositoryFactory,
-                               IAuthorizationContext authorizationContext)
+                               IAuthorizationContext authorizationContext,
+                               IAdminScope adminScope)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
+        _adminScope = adminScope;
     }
 
     public async Task<ServiceActionResult<PagedList<BackgroundTaskItem>>> GetAllAsync(
@@ -69,6 +73,13 @@ public class JobDashboardService : BaseService, IJobDashboardService
             .ToListAsync();
 
         var items = tasks.Select(t => t.ToView()).ToArray();
+
+        // The payload of an email task is the whole message, including a password-reset or invitation link.
+        if (!await _adminScope.IsSystemAdministratorAsync())
+        {
+            foreach (var item in items.Where(i => i.TaskType == BackgroundTaskTypes.SendEmail))
+                item.Payload = string.Empty;
+        }
 
         string[]? sortBy = !string.IsNullOrEmpty(sortField)
             ? new[] { (isAsc == false ? "-" : "") + sortField }

@@ -11,7 +11,8 @@ public interface IUserProfileService : ICRUDService<UserProfileItem>
 
     Task<ServiceActionResult<UserProfileItem>> UpdateCurrentUserAsync(UserProfileItem newProfile);
 
-    ServiceActionResult<List<string>> GetAvailableRoles();
+    /// <summary>The roles the current administrator may assign. Never Owner.</summary>
+    Task<ServiceActionResult<List<string>>> GetAvailableRolesAsync();
     Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role);
 
     /// <summary>

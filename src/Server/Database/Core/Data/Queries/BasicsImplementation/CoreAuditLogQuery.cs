@@ -94,6 +94,12 @@ public class CoreAuditLogQuery : CoreBaseQuery<AuditLog, CoreAuditLogQuery>, IAu
         };
     }
 
+    public IAuditLogQuery OfOrganizations(OrganizationFilter filter)
+    {
+        currentQuery = currentQuery.OfOrganizations(filter);
+        return this;
+    }
+
     public IAuditLogQuery Clone()
     {
         return new CoreAuditLogQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

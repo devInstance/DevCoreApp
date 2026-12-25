@@ -14,7 +14,7 @@ namespace DevInstance.DevCoreApp.Server.Database.Core.Models;
 ///
 /// Resolution order: User → Organization → Tenant → System (first non-null wins).
 /// </summary>
-public class Setting : DatabaseBaseObject
+public class Setting : DatabaseBaseObject, IOptionallyOrganizationScoped
 {
     public Guid? TenantId { get; set; }
     public Tenant? Tenant { get; set; }

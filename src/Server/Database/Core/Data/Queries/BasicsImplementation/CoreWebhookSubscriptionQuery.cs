@@ -45,6 +45,12 @@ public class CoreWebhookSubscriptionQuery : CoreDatabaseObjectQuery<WebhookSubsc
         return this;
     }
 
+    public IWebhookSubscriptionQuery OfOrganizations(OrganizationFilter filter)
+    {
+        currentQuery = currentQuery.OfOrganizations(filter);
+        return this;
+    }
+
     public IWebhookSubscriptionQuery Clone()
     {
         return new CoreWebhookSubscriptionQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

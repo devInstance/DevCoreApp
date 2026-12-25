@@ -64,6 +64,12 @@ public class CoreEmailLogQuery : CoreDatabaseObjectQuery<EmailLog, CoreEmailLogQ
         return this;
     }
 
+    public IEmailLogQuery OfOrganizations(OrganizationFilter filter)
+    {
+        currentQuery = currentQuery.OfOrganizations(filter);
+        return this;
+    }
+
     public IEmailLogQuery Clone()
     {
         return new CoreEmailLogQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

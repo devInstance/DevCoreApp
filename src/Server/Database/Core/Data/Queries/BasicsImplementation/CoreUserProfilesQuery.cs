@@ -36,6 +36,17 @@ public class CoreUserProfilesQuery : CoreDatabaseObjectQuery<UserProfile, CoreUs
 
     public IUserProfilesQuery ByPublicId(string id) => ByPublicIdHelper(id);
 
+    public IUserProfilesQuery OfOrganizations(OrganizationFilter filter)
+    {
+        if (!filter.IsUnrestricted)
+        {
+            var ids = filter.OrganizationIds;
+            currentQuery = currentQuery.Where(pr => DB.UserOrganizations.Any(uo =>
+                uo.UserId == pr.ApplicationUserId && ids.Contains(uo.OrganizationId)));
+        }
+        return this;
+    }
+
     public IUserProfilesQuery Clone()
     {
         return new CoreUserProfilesQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

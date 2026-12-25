@@ -18,7 +18,8 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.UserAdmin;
 /// <summary>
 /// Composes the current user's profile, roles, effective permissions, enabled feature flags and theme. Roles and
 /// permissions come from the request's <see cref="ClaimsPrincipal"/> (JWT role claims and the
-/// Permission claims added by PermissionClaimsTransformation), so this reads no extra tables.
+/// Permission claims added by PermissionClaimsTransformation), so only the
+/// system administrator check reads extra tables.
 /// Dual-annotated: it has no data of its own to fake, so mock mode uses it as-is.
 /// </summary>
 [BlazorService]
@@ -31,6 +32,7 @@ public class CurrentUserService : ICurrentUserService
     private readonly NotificationSettings notificationSettings;
     private readonly IFeatureFlagService featureFlags;
     private readonly IConfiguration configuration;
+    private readonly IAdminScope adminScope;
     private readonly IScopeLog log;
 
     public CurrentUserService(IScopeManager logManager,
@@ -39,7 +41,8 @@ public class CurrentUserService : ICurrentUserService
                               IThemeService themeService,
                               IOptions<NotificationSettings> notificationSettings,
                               IFeatureFlagService featureFlags,
-                              IConfiguration configuration)
+                              IConfiguration configuration,
+                              IAdminScope adminScope)
     {
         log = logManager.CreateLogger(this);
         this.authorizationContext = authorizationContext;
@@ -48,6 +51,7 @@ public class CurrentUserService : ICurrentUserService
         this.notificationSettings = notificationSettings.Value;
         this.featureFlags = featureFlags;
         this.configuration = configuration;
+        this.adminScope = adminScope;
     }
 
     public async Task<ServiceActionResult<CurrentUserItem>> GetAsync()
@@ -77,6 +81,7 @@ public class CurrentUserService : ICurrentUserService
             Profile = profile.ToView(),
             Roles = roles,
             Permissions = permissions,
+            IsSystemAdministrator = await adminScope.IsSystemAdministratorAsync(),
             Features = features.ToArray(),
             Theme = theme,
             RealTimeNotifications = notificationSettings.RealTime

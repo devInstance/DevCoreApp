@@ -76,6 +76,12 @@ public class CoreSettingsQuery : CoreBaseQuery<Setting, CoreSettingsQuery>, ISet
         return this;
     }
 
+    public ISettingsQuery OfOrganizations(OrganizationFilter filter)
+    {
+        currentQuery = currentQuery.OfOrganizations(filter);
+        return this;
+    }
+
     public ISettingsQuery Clone()
     {
         return new CoreSettingsQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

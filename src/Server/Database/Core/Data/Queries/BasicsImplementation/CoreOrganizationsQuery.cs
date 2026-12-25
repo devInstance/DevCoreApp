@@ -85,6 +85,16 @@ public class CoreOrganizationsQuery : CoreDatabaseObjectQuery<Organization, Core
         return this;
     }
 
+    public IOrganizationsQuery OfOrganizations(OrganizationFilter filter)
+    {
+        if (!filter.IsUnrestricted)
+        {
+            var ids = filter.OrganizationIds;
+            currentQuery = currentQuery.Where(o => ids.Contains(o.Id));
+        }
+        return this;
+    }
+
     public IOrganizationsQuery Clone()
     {
         return new CoreOrganizationsQuery(currentQuery, LogManager, TimeProvider, DB, CurrentProfile);

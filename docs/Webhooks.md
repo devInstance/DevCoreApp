@@ -519,13 +519,12 @@ Practical result:
 
 ### 3. Organization support is only partial
 
-`WebhookSubscription` includes `OrganizationId`, but the current DTO and UI do not expose it, and `WebhookSubscription` does not implement `IOrganizationScoped`.
+`WebhookSubscription.OrganizationId` is optional. Administrators see and manage the subscriptions and deliveries of their visible
+organizations; those without an organization are for [system administrators](OperationContext.md#administration-scope).
 
-Practical result:
-
-- organization linkage exists in the schema
-- the built-in UI does not let admins assign it
-- automatic organization query filtering does not apply to this entity
+- A subscription of an organization gets the events of that organization. One without gets the events of all of them.
+- A subscription created without an organization goes to the administrator's primary one, unless they are a system administrator.
+- The organization of an event is `IOperationContext.PrimaryOrganizationId` at dispatch.
 
 ### 4. Dispatcher is infrastructure, not full domain integration
 

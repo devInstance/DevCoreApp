@@ -3,7 +3,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Models.Base;
 
 namespace DevInstance.DevCoreApp.Server.Database.Core.Models.Webhooks;
 
-public class WebhookSubscription : DatabaseObject
+public class WebhookSubscription : DatabaseObject, IOptionallyOrganizationScoped
 {
     public string EventType { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;

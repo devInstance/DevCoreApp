@@ -27,6 +27,7 @@ public class MeServiceMock : IMeService
         },
         Roles = new[] { ApplicationRoles.Owner },
         Permissions = PermissionDefinitions.GetAll().ToArray(),
+        IsSystemAdministrator = true,
         Theme = "System",
         // No server, so no hub: the notification badge polls the mock instead.
         RealTimeNotifications = false

@@ -387,6 +387,14 @@ public abstract partial class ApplicationDbContext : IdentityDbContext<Applicati
             entity.HasIndex(ff => ff.Name);
         });
 
+        builder.Entity<EmailLog>(entity =>
+        {
+            entity.HasOne(el => el.Organization)
+                .WithMany()
+                .HasForeignKey(el => el.OrganizationId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
         builder.Entity<ApiKey>(entity =>
         {
             entity.Property(ak => ak.Scopes)

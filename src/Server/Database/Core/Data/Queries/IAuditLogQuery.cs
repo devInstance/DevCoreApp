@@ -12,6 +12,9 @@ public interface IAuditLogQuery : IModelQuery<AuditLog, IAuditLogQuery>,
 {
     IQueryable<AuditLog> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IAuditLogQuery OfOrganizations(OrganizationFilter filter);
+
     IAuditLogQuery ByTableName(string tableName);
     IAuditLogQuery ByRecordId(string recordId);
     IAuditLogQuery ByAction(AuditAction action);

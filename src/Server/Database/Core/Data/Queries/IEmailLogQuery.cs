@@ -14,6 +14,9 @@ public interface IEmailLogQuery : IModelQuery<EmailLog, IEmailLogQuery>,
 {
     IQueryable<EmailLog> Select();
 
+    /// <summary>Only what the filter lets an administrator see.</summary>
+    IEmailLogQuery OfOrganizations(OrganizationFilter filter);
+
     IEmailLogQuery ByStatus(EmailLogStatus status);
     IEmailLogQuery ByTemplateName(string templateName);
     IEmailLogQuery ByDateRange(DateTime? start, DateTime? end);
