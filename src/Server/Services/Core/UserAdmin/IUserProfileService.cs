@@ -20,7 +20,7 @@ public interface IUserProfileService : ICRUDService<UserProfileItem>
     /// to use the creating administrator's primary organization. Every new user gets exactly one
     /// assignment either way — an unassigned user reads every organization and can write to none.
     /// </summary>
-    Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role, string? organizationPublicId);
+    Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role, string? organizationPublicId, string? language = null);
     Task<ServiceActionResult<UserProfileItem>> UpdateUserAsync(string id, UserProfileItem updatedUser, string role);
     Task<ServiceActionResult<bool>> DeleteUserAsync(string id);
 

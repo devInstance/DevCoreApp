@@ -1,9 +1,10 @@
 @page "/not-found"
+@inject IStringLocalizer<Texts> L
 
-<PageTitle>Not found</PageTitle>
+<PageTitle>@L["NotFound_Title"]</PageTitle>
 
 <div class="text-center py-5">
-    <h1 class="display-6">Page not found</h1>
-    <p class="text-muted">The page you are looking for does not exist.</p>
-    <a href="" class="btn btn-primary">Go home</a>
+    <h1 class="display-6">@L["NotFound_Heading"]</h1>
+    <p class="text-muted">@L["NotFound_Text"]</p>
+    <a href="" class="btn btn-primary">@L["NotFound_GoHome"]</a>
 </div>

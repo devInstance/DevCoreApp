@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Language" xml:space="preserve">
+    <value>Мова</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Завантаження…</value>
+  </data>
+  <data name="NoAccess" xml:space="preserve">
+    <value>У вас немає дозволу на перегляд цієї сторінки.</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Електронна пошта</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Пароль</value>
+  </data>
+  <data name="NewPassword" xml:space="preserve">
+    <value>Новий пароль</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>Повторіть пароль</value>
+  </data>
+  <data name="LogIn" xml:space="preserve">
+    <value>Увійти</value>
+  </data>
+  <data name="SignOut" xml:space="preserve">
+    <value>Вийти</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>Профіль</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>Головна</value>
+  </data>
+  <data name="ToggleSidebar" xml:space="preserve">
+    <value>Змінити вигляд бічної панелі</value>
+  </data>
+  <data name="ToggleTheme" xml:space="preserve">
+    <value>Змінити тему</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>Світла</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>Темна</value>
+  </data>
+  <data name="Theme_System" xml:space="preserve">
+    <value>Як у системі</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Сповіщення</value>
+  </data>
+  <data name="Notifications_Polled" xml:space="preserve">
+    <value>Сповіщення (оновлюються щохвилини)</value>
+  </data>
+  <data name="Home_Welcome" xml:space="preserve">
+    <value>Вітаємо</value>
+  </data>
+  <data name="Home_WelcomeName" xml:space="preserve">
+    <value>Вітаємо, {0}</value>
+  </data>
+  <data name="Home_Subtitle" xml:space="preserve">
+    <value>Адміністрування DevCoreApp</value>
+  </data>
+  <data name="NotFound_Title" xml:space="preserve">
+    <value>Не знайдено</value>
+  </data>
+  <data name="NotFound_Heading" xml:space="preserve">
+    <value>Сторінку не знайдено</value>
+  </data>
+  <data name="NotFound_Text" xml:space="preserve">
+    <value>Сторінки, яку ви шукаєте, не існує.</value>
+  </data>
+  <data name="NotFound_GoHome" xml:space="preserve">
+    <value>На головну</value>
+  </data>
+  <data name="Login_Title" xml:space="preserve">
+    <value>Вхід</value>
+  </data>
+  <data name="Login_SetupRequired" xml:space="preserve">
+    <value>Облікових записів ще немає. Спочатку {0}створіть обліковий запис власника{1}.</value>
+  </data>
+  <data name="Login_RememberMe" xml:space="preserve">
+    <value>Не виходити із системи</value>
+  </data>
+  <data name="Login_ForgotPassword" xml:space="preserve">
+    <value>Забули пароль?</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Зареєструватися</value>
+  </data>
+  <data name="Register_Title" xml:space="preserve">
+    <value>Реєстрація</value>
+  </data>
+  <data name="Register_Heading" xml:space="preserve">
+    <value>Створення облікового запису</value>
+  </data>
+  <data name="Register_Closed" xml:space="preserve">
+    <value>Реєстрацію закрито. Попросіть адміністратора надіслати запрошення.</value>
+  </data>
+  <data name="Register_CreatedConfirm" xml:space="preserve">
+    <value>Обліковий запис створено. Підтвердьте його за посиланням із листа, а потім увійдіть.</value>
+  </data>
+  <data name="Register_Created" xml:space="preserve">
+    <value>Обліковий запис створено. Тепер можна увійти.</value>
+  </data>
+  <data name="Register_HaveAccount" xml:space="preserve">
+    <value>Уже маєте обліковий запис? Увійти</value>
+  </data>
+  <data name="Forgot_Sent" xml:space="preserve">
+    <value>Якщо для цієї адреси є обліковий запис, на неї надіслано посилання для скидання пароля.</value>
+  </data>
+  <data name="Forgot_Back" xml:space="preserve">
+    <value>Повернутися до входу</value>
+  </data>
+  <data name="Forgot_Send" xml:space="preserve">
+    <value>Надіслати посилання</value>
+  </data>
+  <data name="Reset_Title" xml:space="preserve">
+    <value>Скидання пароля</value>
+  </data>
+  <data name="Reset_Incomplete" xml:space="preserve">
+    <value>Це посилання для скидання пароля неповне. Замовте нове.</value>
+  </data>
+  <data name="Reset_Done" xml:space="preserve">
+    <value>Пароль змінено. Тепер можна увійти.</value>
+  </data>
+  <data name="Reset_Submit" xml:space="preserve">
+    <value>Змінити пароль</value>
+  </data>
+  <data name="Confirm_Title" xml:space="preserve">
+    <value>Завершення реєстрації</value>
+  </data>
+  <data name="Confirm_LinkNotValid" xml:space="preserve">
+    <value>Посилання недійсне</value>
+  </data>
+  <data name="Confirm_GoToLogIn" xml:space="preserve">
+    <value>Перейти до входу</value>
+  </data>
+  <data name="Confirm_Ready" xml:space="preserve">
+    <value>Обліковий запис готовий</value>
+  </data>
+  <data name="Confirm_PasswordSet" xml:space="preserve">
+    <value>Пароль встановлено. Тепер можна увійти.</value>
+  </data>
+  <data name="Confirm_SetPassword" xml:space="preserve">
+    <value>Встановіть пароль</value>
+  </data>
+  <data name="Confirm_ChoosePassword" xml:space="preserve">
+    <value>Електронну адресу підтверджено. Виберіть пароль для облікового запису.</value>
+  </data>
+  <data name="Confirm_SetPasswordButton" xml:space="preserve">
+    <value>Встановити пароль</value>
+  </data>
+  <data name="Confirm_Confirmed" xml:space="preserve">
+    <value>Електронну адресу підтверджено</value>
+  </data>
+  <data name="Confirm_Thanks" xml:space="preserve">
+    <value>Дякуємо, що підтвердили електронну адресу. Тепер можна увійти.</value>
+  </data>
+  <data name="Confirm_Working" xml:space="preserve">
+    <value>Підтвердження електронної адреси…</value>
+  </data>
+  <data name="Consent_Title" xml:space="preserve">
+    <value>Підключення застосунку</value>
+  </data>
+  <data name="Consent_Returning" xml:space="preserve">
+    <value>Повернення до застосунку…</value>
+  </data>
+  <data name="Consent_Unusable" xml:space="preserve">
+    <value>Цей запит не можна використати</value>
+  </data>
+  <data name="Consent_StartAgain" xml:space="preserve">
+    <value>Закрийте це вікно й почніть підключення знову із застосунку.</value>
+  </data>
+  <data name="Consent_Connect" xml:space="preserve">
+    <value>Підключити {0}?</value>
+  </data>
+  <data name="Consent_Unverified" xml:space="preserve">
+    <value>Неперевірена назва</value>
+  </data>
+  <data name="Consent_UnverifiedHint" xml:space="preserve">
+    <value>Застосунок сам вибрав цю назву, її не перевірено.</value>
+  </data>
+  <data name="Consent_SentTo" xml:space="preserve">
+    <value>Дозвіл буде надіслано до</value>
+  </data>
+  <data name="Consent_ContinueOnly" xml:space="preserve">
+    <value>Продовжуйте, лише якщо ви почали це підключення з того сайту або застосунку.</value>
+  </data>
+  <data name="Consent_NoOrganization" xml:space="preserve">
+    <value>Ваш обліковий запис не належить до жодної організації, тому підключити застосунок не можна.</value>
+  </data>
+  <data name="Consent_Organization" xml:space="preserve">
+    <value>Організація</value>
+  </data>
+  <data name="Consent_Primary" xml:space="preserve">
+    <value>{0} (основна)</value>
+  </data>
+  <data name="Consent_Can" xml:space="preserve">
+    <value>Якщо ви дозволите, цей застосунок зможе:</value>
+  </data>
+  <data name="Consent_CanAct" xml:space="preserve">
+    <value>діяти від вашого імені з вашими дозволами в указаній організації: читати й змінювати те, що можете ви;</value>
+  </data>
+  <data name="Consent_CanKeep" xml:space="preserve">
+    <value>мати цей доступ, доки ви не відключите його в розділі {0}Access Tokens → Connected apps{1}.</value>
+  </data>
+  <data name="Consent_Deny" xml:space="preserve">
+    <value>Відхилити</value>
+  </data>
+  <data name="Consent_Approve" xml:space="preserve">
+    <value>Дозволити</value>
+  </data>
+  <data name="MyProfile" xml:space="preserve">
+    <value>Мій профіль</value>
+  </data>
+  <data name="Profile_Subtitle" xml:space="preserve">
+    <value>Перегляд і зміна особистих даних</value>
+  </data>
+  <data name="Profile_FirstName" xml:space="preserve">
+    <value>Ім’я</value>
+  </data>
+  <data name="Profile_LastName" xml:space="preserve">
+    <value>Прізвище</value>
+  </data>
+  <data name="Profile_MiddleName" xml:space="preserve">
+    <value>По батькові</value>
+  </data>
+  <data name="Profile_Phone" xml:space="preserve">
+    <value>Номер телефону</value>
+  </data>
+  <data name="Profile_EmailHint" xml:space="preserve">
+    <value>Щоб змінити електронну адресу, зверніться до адміністратора.</value>
+  </data>
+  <data name="Profile_TimeZone" xml:space="preserve">
+    <value>Часовий пояс</value>
+  </data>
+  <data name="Profile_BrowserZone" xml:space="preserve">
+    <value>Часовий пояс цього браузера ({0})</value>
+  </data>
+  <data name="Profile_TimeZoneHint" xml:space="preserve">
+    <value>Дати й час у застосунку показано в цьому часовому поясі.</value>
+  </data>
+  <data name="Profile_MemberSince" xml:space="preserve">
+    <value>Дата реєстрації: {0}</value>
+  </data>
+  <data name="Profile_Save" xml:space="preserve">
+    <value>Зберегти зміни</value>
+  </data>
+  <data name="Profile_Saved" xml:space="preserve">
+    <value>Профіль оновлено.</value>
+  </data>
+  <data name="Profile_Picture" xml:space="preserve">
+    <value>Фото профілю</value>
+  </data>
+  <data name="Mobile_SignIn" xml:space="preserve">
+    <value>Увійти</value>
+  </data>
+  <data name="Mobile_SignInTitle" xml:space="preserve">
+    <value>Вхід</value>
+  </data>
+  <data name="Mobile_StaySignedIn" xml:space="preserve">
+    <value>Не виходити із системи</value>
+  </data>
+  <data name="Mobile_NavigationMenu" xml:space="preserve">
+    <value>Меню навігації</value>
+  </data>
+  <data name="Mobile_Hello" xml:space="preserve">
+    <value>Вітаємо!</value>
+  </data>
+  <data name="Mobile_HelloName" xml:space="preserve">
+    <value>Вітаємо, {0}!</value>
+  </data>
+  <data name="Mobile_SignedIn" xml:space="preserve">
+    <value>Ви увійшли до DevCoreApp.</value>
+  </data>
+  <data name="Mobile_NotFound" xml:space="preserve">
+    <value>Не знайдено</value>
+  </data>
+  <data name="Mobile_NotFoundText" xml:space="preserve">
+    <value>На жаль, того, що ви шукаєте, не існує.</value>
+  </data>
+  <data name="Mobile_FirstName" xml:space="preserve">
+    <value>Ім’я</value>
+  </data>
+  <data name="Mobile_LastName" xml:space="preserve">
+    <value>Прізвище</value>
+  </data>
+  <data name="Mobile_Phone" xml:space="preserve">
+    <value>Телефон</value>
+  </data>
+  <data name="Mobile_MemberSince" xml:space="preserve">
+    <value>Дата реєстрації: {0} ({1})</value>
+  </data>
+  <data name="Mobile_Save" xml:space="preserve">
+    <value>Зберегти</value>
+  </data>
+  <data name="Mobile_Saved" xml:space="preserve">
+    <value>Збережено.</value>
+  </data>
+</root>

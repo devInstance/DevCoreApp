@@ -4,12 +4,13 @@
 @using DevInstance.DevCoreApp.Shared.Model.Core.OAuth
 @inject IOAuthConsentService Consent
 @inject NavigationManager Navigation
+@inject IStringLocalizer<Texts> L
 @* The approval step of the MCP OAuth flow (docs/mcp-oauth-plan.md §4.5). The server's
    /oauth/authorize sends the browser here with ?request=<id>; [Authorize] sends an anonymous user
    through the login page and back. Approve or deny returns the client's redirect URL, which the
    page leaves the app for. The server serves this route with frame protection. *@
 
-<PageTitle>Connect an application</PageTitle>
+<PageTitle>@L["Consent_Title"]</PageTitle>
 
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6 col-xl-5">
@@ -19,14 +20,14 @@
                 {
                     <div class="text-center py-4">
                         <div class="spinner-border text-primary mb-3" role="status"></div>
-                        <p class="mb-0">Returning to the application…</p>
+                        <p class="mb-0">@L["Consent_Returning"]</p>
                     </div>
                 }
                 else if (Host.IsError && request == null)
                 {
-                    <h1 class="h4 mb-3">This request cannot be used</h1>
+                    <h1 class="h4 mb-3">@L["Consent_Unusable"]</h1>
                     <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
-                    <p class="text-muted mb-0">Close this window and start the connection again from the application.</p>
+                    <p class="text-muted mb-0">@L["Consent_StartAgain"]</p>
                 }
                 else if (request == null)
                 {
@@ -34,10 +35,10 @@
                 }
                 else
                 {
-                    <h1 class="h4 mb-1">Connect @request.ClientName?</h1>
+                    <h1 class="h4 mb-1">@L["Consent_Connect", request.ClientName]</h1>
                     <p class="mb-3">
-                        <span class="badge bg-secondary-subtle text-secondary-emphasis border" title="The application chose this name itself; it has not been checked.">
-                            <i class="bi bi-question-circle me-1"></i>Unverified name
+                        <span class="badge bg-secondary-subtle text-secondary-emphasis border" title="@L["Consent_UnverifiedHint"]">
+                            <i class="bi bi-question-circle me-1"></i>@L["Consent_Unverified"]
                         </span>
                         @if (!string.IsNullOrEmpty(request.ClientUri))
                         {
@@ -46,9 +47,9 @@
                     </p>
 
                     <div class="alert alert-warning" role="alert">
-                        <div class="small text-uppercase fw-semibold mb-1">Approval will be sent to</div>
+                        <div class="small text-uppercase fw-semibold mb-1">@L["Consent_SentTo"]</div>
                         <div class="fs-5 font-monospace text-break">@request.RedirectHost</div>
-                        <div class="small mt-1">Continue only if you started this connection from that site or application.</div>
+                        <div class="small mt-1">@L["Consent_ContinueOnly"]</div>
                     </div>
 
                     @if (Host.IsError)
@@ -59,7 +60,7 @@
                     @if (request.Organizations.Count == 0)
                     {
                         <div class="alert alert-danger" role="alert">
-                            Your account is not assigned to an organization, so it cannot connect an application.
+                            @L["Consent_NoOrganization"]
                         </div>
                     }
                     else
@@ -68,23 +69,23 @@
                             <select id="ConsentOrganization" class="form-select" @bind="organizationId" disabled="@(request.Organizations.Count == 1)">
                                 @foreach (var org in request.Organizations)
                                 {
-                                    <option value="@org.Id">@org.Name@(org.IsPrimary ? " (primary)" : "")</option>
+                                    <option value="@org.Id">@(org.IsPrimary ? L["Consent_Primary", org.Name] : org.Name)</option>
                                 }
                             </select>
-                            <label for="ConsentOrganization">Organization</label>
+                            <label for="ConsentOrganization">@L["Consent_Organization"]</label>
                         </div>
                     }
 
-                    <p class="small mb-1">If you approve, this application can:</p>
+                    <p class="small mb-1">@L["Consent_Can"]</p>
                     <ul class="small mb-3">
-                        <li>act as you, with your permissions, in the organization above — read and change what you can;</li>
-                        <li>keep that access until you disconnect it under <strong>Access Tokens → Connected apps</strong>.</li>
+                        <li>@L["Consent_CanAct"]</li>
+                        <li>@((MarkupString)L["Consent_CanKeep", "<strong>", "</strong>"].Value)</li>
                     </ul>
 
                     <div class="d-flex gap-2 justify-content-end">
-                        <button type="button" class="btn btn-outline-secondary" @onclick="DenyAsync" disabled="@Host.InProgress">Deny</button>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="DenyAsync" disabled="@Host.InProgress">@L["Consent_Deny"]</button>
                         <button type="button" class="btn btn-primary" @onclick="ApproveAsync"
-                                disabled="@(Host.InProgress || string.IsNullOrEmpty(organizationId))">Approve</button>
+                                disabled="@(Host.InProgress || string.IsNullOrEmpty(organizationId))">@L["Consent_Approve"]</button>
                     </div>
                 }
             </div>

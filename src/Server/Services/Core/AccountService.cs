@@ -7,6 +7,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
 using DevInstance.DevCoreApp.Server.Services.Core.Account;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
+using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.DevCoreApp.Server.Services.Core.Settings;
 using DevInstance.DevCoreApp.Shared.Model.Core.Account;
 using DevInstance.DevCoreApp.Shared.Model.Core.Common;
@@ -67,7 +68,8 @@ public class AccountService : BaseService, IAccountService
 
         if (!(await IsRegistrationEnabledAsync()).Result)
         {
-            throw new ForbiddenException("Registration is closed. Ask an administrator for an invitation.");
+            throw new ForbiddenException("Registration is closed. Ask an administrator for an invitation.")
+                .WithCode(ErrorCodes.RegistrationClosed);
         }
 
         var user = Activator.CreateInstance<ApplicationUser>();
@@ -110,7 +112,7 @@ public class AccountService : BaseService, IAccountService
     {
         using var l = log.TraceScope();
 
-        var token = TryDecodeCode(input.Code) ?? throw new BadRequestException("Invalid password reset link.");
+        var token = TryDecodeCode(input.Code) ?? throw new BadRequestException("Invalid password reset link.").WithCode(ErrorCodes.InvalidResetLink);
 
         var user = await userManager.FindByEmailAsync(input.Email);
         if (user is null)
@@ -130,10 +132,11 @@ public class AccountService : BaseService, IAccountService
 
         // One message for unknown user / malformed or expired token, so the endpoint does not
         // reveal which user ids exist.
-        const string invalidLink = "Invalid or expired confirmation link.";
+        static Exception InvalidLink() =>
+            new BadRequestException("Invalid or expired confirmation link.").WithCode(ErrorCodes.InvalidConfirmationLink);
 
-        var token = TryDecodeCode(request.Code) ?? throw new BadRequestException("Invalid confirmation link.");
-        var user = await userManager.FindByIdAsync(request.UserId) ?? throw new BadRequestException(invalidLink);
+        var token = TryDecodeCode(request.Code) ?? throw new BadRequestException("Invalid confirmation link.").WithCode(ErrorCodes.InvalidConfirmationLink);
+        var user = await userManager.FindByIdAsync(request.UserId) ?? throw InvalidLink();
 
         if (await userManager.IsEmailConfirmedAsync(user))
         {
@@ -144,7 +147,7 @@ public class AccountService : BaseService, IAccountService
         if (!(await userManager.ConfirmEmailAsync(user, token)).Succeeded)
         {
             l.E($"Email confirmation failed for user {request.UserId}");
-            throw new BadRequestException(invalidLink);
+            throw InvalidLink();
         }
 
         l.I($"Email confirmed for user {request.UserId}");
@@ -174,7 +177,7 @@ public class AccountService : BaseService, IAccountService
                 UserManager<ApplicationUser>.ConfirmEmailTokenPurpose, token))
         {
             l.W($"Rejected invitation password for user {request.UserId}: invalid link.");
-            throw new BadRequestException("Invalid or expired invitation link.");
+            throw new BadRequestException("Invalid or expired invitation link.").WithCode(ErrorCodes.InvalidInvitationLink);
         }
 
         ThrowIfFailed(await userManager.AddPasswordAsync(user, request.Password));
@@ -322,11 +325,27 @@ public class AccountService : BaseService, IAccountService
         catch (FormatException) { return null; }
     }
 
-    private static void ThrowIfFailed(IdentityResult result)
+    private void ThrowIfFailed(IdentityResult result)
     {
         if (!result.Succeeded)
         {
-            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)));
+            throw new BadRequestException(string.Join(" ", result.Errors.Select(e => e.Description)))
+                .WithDetails(result.Errors.Select(ToDetail).ToArray());
         }
+    }
+
+    private ErrorDetail ToDetail(IdentityError error)
+    {
+        var password = userManager.Options.Password;
+        return new ErrorDetail
+        {
+            Code = ErrorCodes.IdentityPrefix + error.Code,
+            Args = error.Code switch
+            {
+                nameof(IdentityErrorDescriber.PasswordTooShort) => [password.RequiredLength.ToString()],
+                nameof(IdentityErrorDescriber.PasswordRequiresUniqueChars) => [password.RequiredUniqueChars.ToString()],
+                _ => []
+            }
+        };
     }
 }

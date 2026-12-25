@@ -7,7 +7,7 @@ namespace DevInstance.DevCoreApp.Server.Api.Core.Middleware;
 /// <summary>
 /// Global exception handler for API requests (/api/*).
 /// Maps exceptions with WebServiceToolkit's <see cref="ControllerUtils.ToWebServiceError"/>
-/// (the same mapping HandleWebRequestAsync uses) and returns a sanitized JSON
+/// (the same mapping ApiControllerBase uses) and returns a sanitized JSON
 /// <see cref="ApiErrorResponse"/> with the correlation ID.
 /// Non-API requests fall through to the default error page handler.
 /// </summary>
@@ -28,12 +28,10 @@ public class ApiExceptionHandler : IExceptionHandler
             return false;
         }
 
-        // Same status/body mapping as HandleWebRequestAsync, so a client sees one error shape
+        // Same status/body mapping as ApiControllerBase, so a client sees one error shape
         // whether the exception was thrown inside or outside a controller action.
-        var isDevelopment = httpContext.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment();
-        var (statusCode, error) = ControllerUtils.ToWebServiceError(exception, isDevelopment);
-
-        var correlationId = httpContext.Items[CorrelationIdMiddleware.ItemKey] as string;
+        var (statusCode, errorResponse) = ApiErrorResponse.Create(exception, httpContext);
+        var correlationId = errorResponse.CorrelationId;
 
         // Resolve logger from the request scope to avoid DI lifetime issues
         var log = httpContext.RequestServices.GetRequiredService<IScopeManager>().CreateLogger(this);
@@ -49,14 +47,6 @@ public class ApiExceptionHandler : IExceptionHandler
 
         httpContext.Response.StatusCode = statusCode;
         httpContext.Response.ContentType = "application/json";
-
-        var errorResponse = new ApiErrorResponse
-        {
-            ErrorType = error.ErrorType,
-            Message = error.Message,
-            PropertyName = error.PropertyName,
-            CorrelationId = correlationId
-        };
 
         await httpContext.Response.WriteAsJsonAsync(errorResponse, cancellationToken);
         return true;

@@ -1,6 +1,7 @@
 using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Client.Services.Core;
 using DevInstance.DevCoreApp.Client.Services.Core.Api;
+using DevInstance.DevCoreApp.Client.Services.Core.Localization;
 using DevInstance.LogScope.Extensions;
 using DevInstance.LogScope.Formatters;
 using Microsoft.AspNetCore.Components.Web;
@@ -26,12 +27,15 @@ public class Program
             new DefaultFormattersOptions { ShowTimestamp = false, ShowThreadNumber = false, ShowId = false });
 #endif
 
-        builder.Services.AddLocalization();
-
         // The same client services as the Desktop app: auth, api/me, local time, notifications.
         builder.Services.AddDevCoreClientServices(ApiBaseAddress.Resolve(builder.Configuration, builder.HostEnvironment.BaseAddress));
         builder.Services.AddBlazorServices(typeof(Program).Assembly);
 
-        await builder.Build().RunAsync();
+        var host = builder.Build();
+
+        // Before the app starts: language resources are loaded only then.
+        await host.Services.GetRequiredService<ClientLanguage>().InitializeAsync();
+
+        await host.RunAsync();
     }
 }

@@ -1,0 +1,19 @@
+@* Renders nothing when the product has one language. Changing the language reloads the page. *@
+@inherits LanguagePickerBase
+
+@if (Language.Supported.HasChoice)
+{
+    <div class="mt-4">
+        <label for="language" class="form-label">@L["Language"]</label>
+        <select id="language" class="form-select form-select-lg" value="@Selected" @onchange="ChangeAsync">
+            @foreach (var language in Language.Supported.Codes)
+            {
+                <option value="@language" lang="@language">@SupportedLanguages.NameOf(language)</option>
+            }
+        </select>
+        @if (Error != null)
+        {
+            <div class="text-danger mt-1" role="alert">@Error</div>
+        }
+    </div>
+}

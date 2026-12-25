@@ -16,6 +16,7 @@ these hooks fits.
 | Permissions | A static class with `[PermissionSet]` |
 | A background task | `BackgroundRequestType.Custom` and a handler |
 | Navigation, home page, user menu, organization cards, themes | A class that implements `IDesktopModule` |
+| Languages, and texts and errors in them | `Languages` in appsettings and `.resx` files under `App`; see [Localization.md](Localization.md#adding-a-language-or-product-texts) |
 | Desktop styles | `Styles/App/_product.scss` |
 
 Modules are found by themselves. They need a parameterless constructor and run in order of their full type name.

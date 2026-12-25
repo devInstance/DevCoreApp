@@ -10,6 +10,9 @@ public class JwtLoginResponse
     public DateTime? ExpiresAt { get; set; }
     public string? ErrorMessage { get; set; }
 
+    /// <summary>For the client to translate; see <c>ErrorCodes</c>. A rejected sign-in is a 200, so it has no error body.</summary>
+    public string? ErrorCode { get; set; }
+
     public static JwtLoginResponse Success(string accessToken, string refreshToken, DateTime expiresAt) => new()
     {
         Succeeded = true,
@@ -18,9 +21,10 @@ public class JwtLoginResponse
         ExpiresAt = expiresAt
     };
 
-    public static JwtLoginResponse Failure(string errorMessage) => new()
+    public static JwtLoginResponse Failure(string errorMessage, string? errorCode = null) => new()
     {
         Succeeded = false,
-        ErrorMessage = errorMessage
+        ErrorMessage = errorMessage,
+        ErrorCode = errorCode
     };
 }

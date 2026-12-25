@@ -124,7 +124,7 @@ public class RecordAdministrationTests : IClassFixture<PostgresDatabase>
             Assert.Contains("secret", (await sp.GetRequiredService<IEmailLogService>().GetAsync(ids[0])).Result!.Content));
         await using var db = _pg.CreateContext();
         Assert.DoesNotContain(await db.AuditLogs.Where(a => a.TableName == "EmailLogs").Select(a => a.NewValues).ToListAsync(Ct),
-            values => values!.Contains("secret"));
+            values => values?.Contains("secret") == true); // null for the rows that another test deleted
     }
 
     [Fact]

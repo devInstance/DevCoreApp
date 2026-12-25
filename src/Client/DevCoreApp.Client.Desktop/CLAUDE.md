@@ -84,6 +84,11 @@ and skip the handler. So:
   between the spinner and the error banner. In code it is only for an error-path action (e.g.
   reload after a 409 to show the conflict banner). Never use it as a success guard.
 
+## Texts
+
+Pages that every user sees (account, profile, home, errors) take their texts from `IStringLocalizer<Texts>` and use
+`<LocalizedValidator />`. Administration pages are English only. See [`docs/Localization.md`](../../../docs/Localization.md).
+
 ## Dates and times
 
 Everything from the API is **UTC**. Never `ToString()` an API `DateTime` in a page:

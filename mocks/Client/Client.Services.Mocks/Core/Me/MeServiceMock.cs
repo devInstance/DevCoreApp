@@ -57,4 +57,11 @@ public class MeServiceMock : IMeService
         user.Theme = theme;
         return Task.FromResult(ServiceActionResult<string>.OK(theme));
     }
+
+    // Lost with the reload that follows; the language cached in the browser then keeps the choice.
+    public Task<ServiceActionResult<string>> SetLanguageAsync(string language)
+    {
+        user.Language = language;
+        return Task.FromResult(ServiceActionResult<string>.OK(language));
+    }
 }

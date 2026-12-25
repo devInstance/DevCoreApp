@@ -18,6 +18,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
+using DevInstance.DevCoreApp.Shared.Model.Core.Localization;
+
 namespace DevInstance.DevCoreApp.Integration.Tests.Infrastructure;
 
 /// <summary>
@@ -137,6 +139,7 @@ public sealed class AdminWorld
     public ServiceProvider CreateServices(Action<IServiceCollection>? configure = null) => pg.CreateServices(s =>
     {
         s.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        s.AddSingleton(new SupportedLanguages(["en-US", "uk-UA"]));
         s.AddDataProtection();
         s.AddAuthentication();
         s.ConfigurePostgresIdentityContext();
@@ -150,7 +153,7 @@ public sealed class AdminWorld
         s.AddSingleton(worker.Object);
 
         var templates = new Mock<IEmailTemplateService>();
-        templates.Setup(t => t.RenderAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, string>>()))
+        templates.Setup(t => t.RenderAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), It.IsAny<string?>()))
             .ReturnsAsync(new EmailTemplateResult("s", "c", false));
         s.AddSingleton(templates.Object);
 

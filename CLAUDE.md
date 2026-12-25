@@ -126,6 +126,7 @@ variables or user secrets, never by editing the file for a real deployment.
 | `StorageConfiguration` | `Program.AddFileStorage` — `Provider` picks `Local` (disk, `BasePath`, never under `wwwroot`) or `S3` (`BucketName`, `Region`, AWS-role credentials) |
 | `DataProtection:ApplicationName` | `Program` — only for an install that already has protected data under another name; the key ring is in the `DataProtectionKeys` table |
 | `Mcp` | `AddCoreMcpServer` — MCP endpoint for AI clients and its OAuth sign-in, both off by default ([`docs/Mcp.md`](docs/Mcp.md)) |
+| `Languages` | `SupportedLanguages`: what users can choose besides English; also in both clients' `wwwroot/appsettings.json` ([`docs/Localization.md`](docs/Localization.md)) |
 | `Serilog` / `Logging` | log level overrides (the sinks themselves are code — see Hosting) |
 
 Anything tunable at *runtime* (storage limits, feature flags) lives in the `Settings` /
@@ -354,7 +355,7 @@ Deep-dive docs for individual features and subsystems live in [`docs/`](docs/):
 
 - **[Extension points](docs/ExtensionPoints.md)** — how a product adds code without editing shared files
 - [API wire contract](docs/Api.md) · [API Keys](docs/ApiKeys.md) · [Background Tasks](docs/BackgroundTasks.md) · [Email System](docs/EmailSystem.md) · [Amazon SES](docs/AmazonSes.md) · [Feature Flags](docs/FeatureFlags.md)
-- [Health Checks](docs/HealthChecks.md) · [Operation Context](docs/OperationContext.md) · [Settings](docs/Settings.md) · [Webhooks](docs/Webhooks.md)
+- [Health Checks](docs/HealthChecks.md) · [Operation Context](docs/OperationContext.md) · [Settings](docs/Settings.md) · [Webhooks](docs/Webhooks.md) · [Languages](docs/Localization.md)
 - [MCP server and access tokens](docs/Mcp.md) · [Mailbox and calendar integrations](docs/MailCalendarIntegrations.md)
 - [Deployment models and support](docs/Deployment.md) · [Core sync report](docs/CoreSyncReport.md) and [tasks](docs/CoreSyncTasks.md) — fork comparison of 2026-12-24
 - [Specification](docs/Specification.md) — overall product spec

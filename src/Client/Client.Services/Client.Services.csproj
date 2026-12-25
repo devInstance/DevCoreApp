@@ -13,7 +13,9 @@
 	  <PackageReference Include="DevInstance.BlazorToolkit" Version="10.8.0" />
 	  <PackageReference Include="DevInstance.LogScope" Version="10.1.1" />
 	  <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.16" />
+	  <PackageReference Include="Microsoft.AspNetCore.Components.Forms" Version="10.0.16" />
 	  <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+	  <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.16" />
 	  <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
 	  <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
 	</ItemGroup>

@@ -15,7 +15,7 @@ public interface IUserProfileService
     Task<ServiceActionResult<PagedList<UserProfileItem>>> GetListAsync(int? top, int? page, string[] sortBy, string search);
     Task<ServiceActionResult<UserProfileItem>> GetAsync(string id);
     Task<ServiceActionResult<List<string>>> GetAvailableRolesAsync();
-    Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role, string? organizationPublicId);
+    Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role, string? organizationPublicId, string? language = null);
     Task<ServiceActionResult<UserProfileItem>> UpdateUserAsync(string id, UserProfileItem updatedUser, string role);
     Task<ServiceActionResult<bool>> DeleteUserAsync(string id);
     Task<ServiceActionResult<List<UserOrganizationItem>>> GetUserOrganizationsAsync(string userId);

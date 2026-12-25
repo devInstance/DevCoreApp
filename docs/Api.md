@@ -32,6 +32,8 @@ The error body is WebServiceToolkit's `WebServiceError`, extended with the corre
 `errorType` is `Unknown = 0`, `Exception = 1`, `General = 2`, `Validation = 3`: the numbering of
 BlazorToolkit's `ServiceActionErrorType` since **10.4**. Clients deserialize it straight into
 `ServiceActionError`, so a client on an older BlazorToolkit misreads every error type.
+Errors that users see outside the administration pages also have `details`, an array of `{ "code", "args" }` for the client to
+translate. `message` is always English. See [Localization.md](Localization.md#errors).
 `correlationId` matches the `CorrelationId` column in the server log.
 
 ### Server side
@@ -127,8 +129,8 @@ with the Identity cookie any more.
 | `POST api/auth/login` | email + password → access token, refresh token, expiries |
 | `POST api/auth/refresh` | rotates the refresh token. Reusing an already-rotated token revokes the whole family, so clients refresh **single-flight** (`TokenRefresher`) |
 | `POST api/auth/revoke` | logout |
-| `GET api/me` | `CurrentUserItem`: profile, roles, effective permissions, theme, `realTimeNotifications`. Clients build their `AuthenticationState` from it |
-| `GET/PUT api/me/profile`, `GET/PUT api/me/theme` | the signed-in user's own data |
+| `GET api/me` | `CurrentUserItem`: profile, roles, effective permissions, theme, language, `realTimeNotifications`. Clients build their `AuthenticationState` from it |
+| `GET/PUT api/me/profile`, `GET/PUT api/me/theme`, `GET/PUT api/me/language` | the signed-in user's own data |
 | `api/account/*` | anonymous: `register` (403 unless the system setting `Account.OpenRegistration` is on), `registration-enabled`, `forgot-password`, `reset-password`, `confirm-email`, `set-password` (invitation; re-verifies the emailed token), `setup-required` |
 
 Authorization is per permission: `[Authorize(Policy = "Module.Entity.Action")]` on each action,

@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject ICurrentUserState CurrentUser
 @inject DesktopExtensions Extensions
+@inject IStringLocalizer<Texts> L
 
 @if (Extensions.Home is { } home)
 {
@@ -9,10 +10,10 @@
 }
 else
 {
-    <PageTitle>Home</PageTitle>
+    <PageTitle>@L["Home"]</PageTitle>
 
     <div class="page-header">
-        <h1>Welcome@(CurrentUser.User?.Profile is { } p ? $", {p.FirstName}" : "")</h1>
-        <p class="text-muted">DevCoreApp administration</p>
+        <h1>@(CurrentUser.User?.Profile is { } p ? L["Home_WelcomeName", p.FirstName] : L["Home_Welcome"])</h1>
+        <p class="text-muted">@L["Home_Subtitle"]</p>
     </div>
 }

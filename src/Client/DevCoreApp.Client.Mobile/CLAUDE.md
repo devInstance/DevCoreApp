@@ -38,6 +38,11 @@ dotnet run --project src/Client/DevCoreApp.Client.Mobile/DevCoreApp.Client.Mobil
 - **Styles are plain CSS** in `wwwroot/css` plus component `.razor.css`. There is no SCSS/TS
   pipeline, unlike Desktop.
 
+## Texts
+
+Pages that every user sees (account, profile, home, errors) take their texts from `IStringLocalizer<Texts>` and use
+`<LocalizedValidator />`. See [`docs/Localization.md`](../../../docs/Localization.md).
+
 ## Adding field features
 
 Product screens go under `App/UI/Pages`. Their client services go under

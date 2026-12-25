@@ -146,6 +146,9 @@ Templates are registered in `EmailTemplateRepository` and rendered by `EmailTemp
 3. replaces `{{Placeholder}}` tokens in both subject and body
 4. returns `EmailTemplateResult`
 
+With a `language` it prefers the file `<name>.<language>.html` and the subject from `EmailSubjects.<language>.resx`, and
+sends the English ones when there is no such file. See [Localization.md](Localization.md#emails).
+
 This is a simple token-replacement system. It does not currently support:
 
 - loops
@@ -333,6 +336,7 @@ To add a new templated email:
 2. register it in `EmailTemplateRepository`
 3. render it through `IEmailTemplateService`
 4. queue the resulting content with `IBackgroundWorker`
+5. for other languages, add a `<name>.<language>.html` file and the subject in `EmailSubjects.<language>.resx`
 
 ## Admin UI
 

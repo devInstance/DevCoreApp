@@ -13,4 +13,7 @@ public class CreateUserRequest
 
     /// <summary>Public id of the organization to place the user in; null = the caller's primary organization.</summary>
     public string OrganizationId { get; set; }
+
+    /// <summary>Language of the invitation, saved as the new user's; null = that of the page it is sent from, not saved.</summary>
+    public string? Language { get; set; }
 }

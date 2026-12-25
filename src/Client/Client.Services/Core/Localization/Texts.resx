@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading...</value>
+  </data>
+  <data name="NoAccess" xml:space="preserve">
+    <value>You do not have permission to view this page.</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="NewPassword" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>Confirm password</value>
+  </data>
+  <data name="LogIn" xml:space="preserve">
+    <value>Log in</value>
+  </data>
+  <data name="SignOut" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="Profile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="Home" xml:space="preserve">
+    <value>Home</value>
+  </data>
+  <data name="ToggleSidebar" xml:space="preserve">
+    <value>Toggle sidebar</value>
+  </data>
+  <data name="ToggleTheme" xml:space="preserve">
+    <value>Toggle theme</value>
+  </data>
+  <data name="Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Theme_System" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notifications_Polled" xml:space="preserve">
+    <value>Notifications (updates every minute)</value>
+  </data>
+  <data name="Home_Welcome" xml:space="preserve">
+    <value>Welcome</value>
+  </data>
+  <data name="Home_WelcomeName" xml:space="preserve">
+    <value>Welcome, {0}</value>
+  </data>
+  <data name="Home_Subtitle" xml:space="preserve">
+    <value>DevCoreApp administration</value>
+  </data>
+  <data name="NotFound_Title" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="NotFound_Heading" xml:space="preserve">
+    <value>Page not found</value>
+  </data>
+  <data name="NotFound_Text" xml:space="preserve">
+    <value>The page you are looking for does not exist.</value>
+  </data>
+  <data name="NotFound_GoHome" xml:space="preserve">
+    <value>Go home</value>
+  </data>
+  <data name="Login_Title" xml:space="preserve">
+    <value>Log in</value>
+  </data>
+  <data name="Login_SetupRequired" xml:space="preserve">
+    <value>No accounts exist yet. {0}Set up the owner account{1} first.</value>
+  </data>
+  <data name="Login_RememberMe" xml:space="preserve">
+    <value>Stay logged in</value>
+  </data>
+  <data name="Login_ForgotPassword" xml:space="preserve">
+    <value>Forgot your password?</value>
+  </data>
+  <data name="Register" xml:space="preserve">
+    <value>Register</value>
+  </data>
+  <data name="Register_Title" xml:space="preserve">
+    <value>Register</value>
+  </data>
+  <data name="Register_Heading" xml:space="preserve">
+    <value>Create an account</value>
+  </data>
+  <data name="Register_Closed" xml:space="preserve">
+    <value>Registration is closed. Ask an administrator for an invitation.</value>
+  </data>
+  <data name="Register_CreatedConfirm" xml:space="preserve">
+    <value>Account created. Check your email for a link to confirm it, then log in.</value>
+  </data>
+  <data name="Register_Created" xml:space="preserve">
+    <value>Account created. You can now log in.</value>
+  </data>
+  <data name="Register_HaveAccount" xml:space="preserve">
+    <value>Already have an account? Log in</value>
+  </data>
+  <data name="Forgot_Sent" xml:space="preserve">
+    <value>If an account exists for that email, a link to reset the password has been sent.</value>
+  </data>
+  <data name="Forgot_Back" xml:space="preserve">
+    <value>Back to log in</value>
+  </data>
+  <data name="Forgot_Send" xml:space="preserve">
+    <value>Send reset link</value>
+  </data>
+  <data name="Reset_Title" xml:space="preserve">
+    <value>Reset password</value>
+  </data>
+  <data name="Reset_Incomplete" xml:space="preserve">
+    <value>This password reset link is incomplete. Request a new one.</value>
+  </data>
+  <data name="Reset_Done" xml:space="preserve">
+    <value>Your password has been reset. You can now log in.</value>
+  </data>
+  <data name="Reset_Submit" xml:space="preserve">
+    <value>Reset password</value>
+  </data>
+  <data name="Confirm_Title" xml:space="preserve">
+    <value>Complete your account</value>
+  </data>
+  <data name="Confirm_LinkNotValid" xml:space="preserve">
+    <value>Link not valid</value>
+  </data>
+  <data name="Confirm_GoToLogIn" xml:space="preserve">
+    <value>Go to log in</value>
+  </data>
+  <data name="Confirm_Ready" xml:space="preserve">
+    <value>Account ready</value>
+  </data>
+  <data name="Confirm_PasswordSet" xml:space="preserve">
+    <value>Your password has been set. You can now log in.</value>
+  </data>
+  <data name="Confirm_SetPassword" xml:space="preserve">
+    <value>Set your password</value>
+  </data>
+  <data name="Confirm_ChoosePassword" xml:space="preserve">
+    <value>Your email has been confirmed. Choose a password for your account.</value>
+  </data>
+  <data name="Confirm_SetPasswordButton" xml:space="preserve">
+    <value>Set password</value>
+  </data>
+  <data name="Confirm_Confirmed" xml:space="preserve">
+    <value>Email confirmed</value>
+  </data>
+  <data name="Confirm_Thanks" xml:space="preserve">
+    <value>Thank you for confirming your email. You can now log in.</value>
+  </data>
+  <data name="Confirm_Working" xml:space="preserve">
+    <value>Confirming email...</value>
+  </data>
+  <data name="Consent_Title" xml:space="preserve">
+    <value>Connect an application</value>
+  </data>
+  <data name="Consent_Returning" xml:space="preserve">
+    <value>Returning to the application…</value>
+  </data>
+  <data name="Consent_Unusable" xml:space="preserve">
+    <value>This request cannot be used</value>
+  </data>
+  <data name="Consent_StartAgain" xml:space="preserve">
+    <value>Close this window and start the connection again from the application.</value>
+  </data>
+  <data name="Consent_Connect" xml:space="preserve">
+    <value>Connect {0}?</value>
+  </data>
+  <data name="Consent_Unverified" xml:space="preserve">
+    <value>Unverified name</value>
+  </data>
+  <data name="Consent_UnverifiedHint" xml:space="preserve">
+    <value>The application chose this name itself; it has not been checked.</value>
+  </data>
+  <data name="Consent_SentTo" xml:space="preserve">
+    <value>Approval will be sent to</value>
+  </data>
+  <data name="Consent_ContinueOnly" xml:space="preserve">
+    <value>Continue only if you started this connection from that site or application.</value>
+  </data>
+  <data name="Consent_NoOrganization" xml:space="preserve">
+    <value>Your account is not assigned to an organization, so it cannot connect an application.</value>
+  </data>
+  <data name="Consent_Organization" xml:space="preserve">
+    <value>Organization</value>
+  </data>
+  <data name="Consent_Primary" xml:space="preserve">
+    <value>{0} (primary)</value>
+  </data>
+  <data name="Consent_Can" xml:space="preserve">
+    <value>If you approve, this application can:</value>
+  </data>
+  <data name="Consent_CanAct" xml:space="preserve">
+    <value>act as you, with your permissions, in the organization above: read and change what you can;</value>
+  </data>
+  <data name="Consent_CanKeep" xml:space="preserve">
+    <value>keep that access until you disconnect it under {0}Access Tokens → Connected apps{1}.</value>
+  </data>
+  <data name="Consent_Deny" xml:space="preserve">
+    <value>Deny</value>
+  </data>
+  <data name="Consent_Approve" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="MyProfile" xml:space="preserve">
+    <value>My Profile</value>
+  </data>
+  <data name="Profile_Subtitle" xml:space="preserve">
+    <value>View and update your personal information</value>
+  </data>
+  <data name="Profile_FirstName" xml:space="preserve">
+    <value>First Name</value>
+  </data>
+  <data name="Profile_LastName" xml:space="preserve">
+    <value>Last Name</value>
+  </data>
+  <data name="Profile_MiddleName" xml:space="preserve">
+    <value>Middle Name</value>
+  </data>
+  <data name="Profile_Phone" xml:space="preserve">
+    <value>Phone Number</value>
+  </data>
+  <data name="Profile_EmailHint" xml:space="preserve">
+    <value>Contact an administrator to change your email address.</value>
+  </data>
+  <data name="Profile_TimeZone" xml:space="preserve">
+    <value>Time zone</value>
+  </data>
+  <data name="Profile_BrowserZone" xml:space="preserve">
+    <value>Use this browser's time zone ({0})</value>
+  </data>
+  <data name="Profile_TimeZoneHint" xml:space="preserve">
+    <value>Dates and times across the app are shown in this time zone.</value>
+  </data>
+  <data name="Profile_MemberSince" xml:space="preserve">
+    <value>Member since {0}</value>
+  </data>
+  <data name="Profile_Save" xml:space="preserve">
+    <value>Save Changes</value>
+  </data>
+  <data name="Profile_Saved" xml:space="preserve">
+    <value>Profile updated successfully.</value>
+  </data>
+  <data name="Profile_Picture" xml:space="preserve">
+    <value>Profile picture</value>
+  </data>
+  <data name="Mobile_SignIn" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Mobile_SignInTitle" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Mobile_StaySignedIn" xml:space="preserve">
+    <value>Stay signed in</value>
+  </data>
+  <data name="Mobile_NavigationMenu" xml:space="preserve">
+    <value>Navigation menu</value>
+  </data>
+  <data name="Mobile_Hello" xml:space="preserve">
+    <value>Hello!</value>
+  </data>
+  <data name="Mobile_HelloName" xml:space="preserve">
+    <value>Hello, {0}!</value>
+  </data>
+  <data name="Mobile_SignedIn" xml:space="preserve">
+    <value>You are signed in to DevCoreApp.</value>
+  </data>
+  <data name="Mobile_NotFound" xml:space="preserve">
+    <value>Not Found</value>
+  </data>
+  <data name="Mobile_NotFoundText" xml:space="preserve">
+    <value>Sorry, the content you are looking for does not exist.</value>
+  </data>
+  <data name="Mobile_FirstName" xml:space="preserve">
+    <value>First name</value>
+  </data>
+  <data name="Mobile_LastName" xml:space="preserve">
+    <value>Last name</value>
+  </data>
+  <data name="Mobile_Phone" xml:space="preserve">
+    <value>Phone</value>
+  </data>
+  <data name="Mobile_MemberSince" xml:space="preserve">
+    <value>Member since {0} ({1})</value>
+  </data>
+  <data name="Mobile_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Mobile_Saved" xml:space="preserve">
+    <value>Saved.</value>
+  </data>
+</root>

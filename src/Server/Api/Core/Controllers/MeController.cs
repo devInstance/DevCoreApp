@@ -1,4 +1,5 @@
 using DevInstance.DevCoreApp.Server.Services.Core.Appearance;
+using DevInstance.DevCoreApp.Server.Services.Core.Localization;
 using DevInstance.DevCoreApp.Server.Services.Core.UserAdmin;
 using DevInstance.DevCoreApp.Shared.Model.Core;
 using DevInstance.DevCoreApp.Shared.Model.Core.UserAdmin;
@@ -19,12 +20,14 @@ public class MeController : ApiControllerBase
     private readonly ICurrentUserService _currentUser;
     private readonly IUserProfileService _profiles;
     private readonly IThemeService _theme;
+    private readonly ILanguageService _language;
 
-    public MeController(ICurrentUserService currentUser, IUserProfileService profiles, IThemeService theme)
+    public MeController(ICurrentUserService currentUser, IUserProfileService profiles, IThemeService theme, ILanguageService language)
     {
         _currentUser = currentUser;
         _profiles = profiles;
         _theme = theme;
+        _language = language;
     }
 
     [HttpGet]
@@ -47,4 +50,14 @@ public class MeController : ApiControllerBase
     [HttpPut("theme")]
     public Task<ActionResult<string>> SetThemeAsync([FromBody] string theme)
         => HandleServiceAsync(() => _theme.SetUserThemeAsync(theme));
+
+    /// <summary>The saved language, or null.</summary>
+    [HttpGet("language")]
+    public Task<ActionResult<string?>> GetLanguageAsync()
+        => HandleServiceAsync(() => _language.GetUserLanguageAsync());
+
+    /// <summary>Body is a JSON string: one of the configured <c>Languages</c>, such as "uk-UA".</summary>
+    [HttpPut("language")]
+    public Task<ActionResult<string>> SetLanguageAsync([FromBody] string language)
+        => HandleServiceAsync(() => _language.SetUserLanguageAsync(language));
 }

@@ -89,6 +89,10 @@ ThreadIQ can apply today.
   Send [2026-12-24-organization-scoped-administration](migration/out/2026-12-24-organization-scoped-administration.md).
   _Done when:_ on PostgreSQL, an administrator of organization A cannot list, open or change anything of organization B or raise
   their own access, and the Owner still can do all of it.
+- [x] **D27. Language support** (L). Sign-in, account and profile pages, their errors and the account emails follow the user's
+  language; Ukrainian ships as the second one, and a product without the `Languages` setting stays English only. See
+  [Localization.md](Localization.md). Send [2026-12-25-language-support](migration/out/2026-12-25-language-support.md).
+  _Done when:_ a user who chose Ukrainian sees it in both clients and in emails, and an English-only product is unchanged.
 
 After each task, write the `out/` document for the forks.
 

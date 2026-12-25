@@ -54,6 +54,10 @@ an administrator assigns one.
 
 This is the current user’s theme preference, resolved through the settings service.
 
+### Language service
+
+`LanguageService` keeps the user's language in `Appearance.Language`, always at user scope. See [Localization.md](Localization.md).
+
 ## High-Level Design
 
 The settings feature is split across the persisted data model, runtime resolution service, admin CRUD service, and admin UI.
@@ -148,6 +152,7 @@ They are just not managed from the admin settings page.
 |---|---|
 | `GetAsync<T>(category, key)` | Resolve one setting for the current runtime context |
 | `GetSystemAsync<T>(category, key)` | The system value only, ignoring overrides. For settings that govern the whole installation |
+| `GetForUserAsync<T>(category, key, userId)` | The value of a given user, else the system value. For work on behalf of someone else, such as an email |
 | `SetAsync<T>(category, key, value)` | Write at the most specific available runtime scope |
 | `SetAsync<T>(..., tenantId, organizationId, userId)` | Explicit scoped write |
 | `GetAllForCategoryAsync(category)` | Resolve all keys in one category for the current context |

@@ -27,6 +27,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using DevInstance.DevCoreApp.Server.Services.Core.Localization;
 using Moq;
 using Xunit;
 
@@ -157,10 +158,10 @@ public class AccountServiceTests : IClassFixture<PostgresDatabase>
         var taskWorker = new BackgroundTaskWorker(scopes, new IScopeManagerMock(),
             Options.Create(new BackgroundTaskSettings { PollingIntervalSeconds = 1 }), [new SendEmailTaskHandler(new IScopeManagerMock())]);
         var templates = new Mock<IEmailTemplateService>();
-        templates.Setup(t => t.RenderAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, string>>()))
+        templates.Setup(t => t.RenderAsync(It.IsAny<string>(), It.IsAny<Dictionary<string, string>>(), It.IsAny<string?>()))
             .ReturnsAsync(new EmailTemplateResult("Reset", "link", true));
         var identityEmail = new IdentityEmailSender(new BackgroundWorker(scopes, taskWorker, new IScopeManagerMock()),
-            new ConfigurationBuilder().Build(), templates.Object);
+            new ConfigurationBuilder().Build(), templates.Object, Mock.Of<ILanguageService>());
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var running = taskWorker.ExecuteAsync(stop.Token);

@@ -2,8 +2,9 @@
 @using DevInstance.DevCoreApp.Client.Services.Core.Account
 @using DevInstance.DevCoreApp.Shared.Model.Core.Account
 @inject IAccountService Account
+@inject IStringLocalizer<Texts> L
 
-<PageTitle>Complete your account</PageTitle>
+<PageTitle>@L["Confirm_Title"]</PageTitle>
 
 <div class="row justify-content-center">
     <div class="col-md-6 col-lg-4">
@@ -11,21 +12,21 @@
             <div class="card-body p-4">
                 @if (Host.IsError && confirmation == null)
                 {
-                    <h1 class="h4 mb-4 text-center">Link not valid</h1>
+                    <h1 class="h4 mb-4 text-center">@L["Confirm_LinkNotValid"]</h1>
                     <div class="alert alert-danger" role="alert">@Host.ErrorMessage</div>
-                    <div class="text-center"><a href="account/login" class="text-decoration-none">Go to log in</a></div>
+                    <div class="text-center"><a href="account/login" class="text-decoration-none">@L["Confirm_GoToLogIn"]</a></div>
                 }
                 else if (passwordSet)
                 {
-                    <h1 class="h4 mb-4 text-center">Account ready</h1>
-                    <div class="alert alert-success" role="alert">Your password has been set. You can now log in.</div>
-                    <div class="text-center"><a href="account/login" class="btn btn-primary">Log in</a></div>
+                    <h1 class="h4 mb-4 text-center">@L["Confirm_Ready"]</h1>
+                    <div class="alert alert-success" role="alert">@L["Confirm_PasswordSet"]</div>
+                    <div class="text-center"><a href="account/login" class="btn btn-primary">@L["LogIn"]</a></div>
                 }
                 else if (confirmation is { NeedsPassword: true })
                 {
                     @* Invitation: the user was created by an administrator and has no password yet. *@
-                    <h1 class="h4 mb-4 text-center">Set your password</h1>
-                    <p class="text-muted mb-3">Your email has been confirmed. Choose a password for your account.</p>
+                    <h1 class="h4 mb-4 text-center">@L["Confirm_SetPassword"]</h1>
+                    <p class="text-muted mb-3">@L["Confirm_ChoosePassword"]</p>
 
                     @if (Host.IsError)
                     {
@@ -33,29 +34,29 @@
                     }
 
                     <EditForm Model="Password" OnValidSubmit="SetPasswordAsync">
-                        <DataAnnotationsValidator />
+                        <LocalizedValidator />
                         <div class="form-floating mb-3">
                             <InputText type="password" @bind-Value="Password.Password" id="password" class="form-control" autocomplete="new-password" placeholder="password" />
-                            <label for="password">Password</label>
+                            <label for="password">@L["Password"]</label>
                             <ValidationMessage For="() => Password.Password" class="text-danger" />
                         </div>
                         <div class="form-floating mb-3">
                             <InputText type="password" @bind-Value="Password.ConfirmPassword" id="confirmPassword" class="form-control" autocomplete="new-password" placeholder="password" />
-                            <label for="confirmPassword">Confirm password</label>
+                            <label for="confirmPassword">@L["ConfirmPassword"]</label>
                             <ValidationMessage For="() => Password.ConfirmPassword" class="text-danger" />
                         </div>
-                        <button type="submit" class="w-100 btn btn-primary" disabled="@Host.InProgress">Set password</button>
+                        <button type="submit" class="w-100 btn btn-primary" disabled="@Host.InProgress">@L["Confirm_SetPasswordButton"]</button>
                     </EditForm>
                 }
                 else if (confirmation != null)
                 {
-                    <h1 class="h4 mb-4 text-center">Email confirmed</h1>
-                    <div class="alert alert-success" role="alert">Thank you for confirming your email. You can now log in.</div>
-                    <div class="text-center"><a href="account/login" class="btn btn-primary">Log in</a></div>
+                    <h1 class="h4 mb-4 text-center">@L["Confirm_Confirmed"]</h1>
+                    <div class="alert alert-success" role="alert">@L["Confirm_Thanks"]</div>
+                    <div class="text-center"><a href="account/login" class="btn btn-primary">@L["LogIn"]</a></div>
                 }
                 else
                 {
-                    <h1 class="h4 mb-4 text-center">Confirming email...</h1>
+                    <h1 class="h4 mb-4 text-center">@L["Confirm_Working"]</h1>
                     <div class="text-center"><div class="spinner-border text-primary" role="status"></div></div>
                 }
             </div>
@@ -77,6 +78,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Both are required, so without them here the password form never passes validation.
+        Password.UserId = UserId ?? "";
+        Password.Code = Code ?? "";
+
         await Host.ServiceReadAsync(
             async () => await Account.ConfirmEmailAsync(new ConfirmEmailRequest { UserId = UserId ?? "", Code = Code ?? "" }),
             result => confirmation = result);
@@ -84,8 +89,6 @@
 
     private async Task SetPasswordAsync()
     {
-        Password.UserId = UserId ?? "";
-        Password.Code = Code ?? "";
         await Host.ServiceSubmitAsync(async () => await Account.SetInvitationPasswordAsync(Password), _ => passwordSet = true);
     }
 }

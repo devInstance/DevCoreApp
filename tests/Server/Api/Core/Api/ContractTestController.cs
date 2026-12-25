@@ -50,6 +50,7 @@ public class ContractTestController : ApiControllerBase
     {
         "notfound" => throw new RecordNotFoundException("abc"),
         "business" => throw new BusinessRuleException("Cannot move under own child", "ParentId"),
+        "coded" => throw new BadRequestException("Invalid link.").WithCode(ErrorCodes.InvalidResetLink, "a"),
         "forbidden" => throw new ForbiddenException("Not yours"),
         _ => throw new InvalidOperationException("secret connection string")
     });

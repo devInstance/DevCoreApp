@@ -52,6 +52,9 @@ public class SettingsService : ISettingsService, ISettingsActionService, ISettin
     // An empty context matches no user, organization or tenant row, which leaves the system one.
     public Task<T?> GetSystemAsync<T>(string category, string key) => GetAsync<T>(category, key, default(SettingsContext));
 
+    public Task<T?> GetForUserAsync<T>(string category, string key, Guid userId) =>
+        GetAsync<T>(category, key, new SettingsContext { UserId = userId });
+
     private async Task<T?> GetAsync<T>(string category, string key, SettingsContext context)
     {
         using var l = _log.TraceScope();

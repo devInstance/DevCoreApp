@@ -39,7 +39,7 @@ public class UsersController : ApiControllerBase
     [HttpPost]
     [Authorize(Policy = PermissionDefinitions.Admin.Users.Create)]
     public Task<ActionResult<UserProfileItem>> CreateAsync([FromBody] CreateUserRequest request)
-        => HandleServiceAsync(() => _service.CreateUserAsync(request.User, request.Role, request.OrganizationId));
+        => HandleServiceAsync(() => _service.CreateUserAsync(request.User, request.Role, request.OrganizationId, request.Language));
 
     [HttpPut("{id}")]
     [Authorize(Policy = PermissionDefinitions.Admin.Users.Edit)]

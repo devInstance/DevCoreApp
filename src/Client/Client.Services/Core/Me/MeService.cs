@@ -21,4 +21,7 @@ public class MeService : ApiServiceBase, IMeService
 
     public Task<ServiceActionResult<string>> SetThemeAsync(string theme) =>
         CallAsync(() => Api<string>("api/me/theme").Put(theme).ExecuteAsync());
+
+    public Task<ServiceActionResult<string>> SetLanguageAsync(string language) =>
+        CallAsync(() => Api<string>("api/me/language").Put(language).ExecuteAsync());
 }

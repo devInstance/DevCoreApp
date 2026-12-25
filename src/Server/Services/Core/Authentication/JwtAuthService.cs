@@ -6,6 +6,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.DevCoreApp.Shared.Model.Core.Authentication;
+using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.LogScope;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,7 @@ public class JwtAuthService : IJwtAuthService
             l.I("Login failed: user not found for email");
             await RecordLoginAttemptAsync(repo, null, ipAddress, userAgent, false, "User not found");
             return ServiceActionResult<JwtLoginResponse>.OK(
-                JwtLoginResponse.Failure("Invalid email or password."));
+                JwtLoginResponse.Failure("Invalid email or password.", ErrorCodes.InvalidCredentials));
         }
 
         if (user.Status != AccountStatus.Active)
@@ -59,7 +60,7 @@ public class JwtAuthService : IJwtAuthService
             l.I("Login failed: account not active");
             await RecordLoginAttemptAsync(repo, user.Id, ipAddress, userAgent, false, "Account not active");
             return ServiceActionResult<JwtLoginResponse>.OK(
-                JwtLoginResponse.Failure("Account is not active."));
+                JwtLoginResponse.Failure("Account is not active.", ErrorCodes.AccountNotActive));
         }
 
         var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
@@ -68,7 +69,7 @@ public class JwtAuthService : IJwtAuthService
             l.I("Login failed: invalid password");
             await RecordLoginAttemptAsync(repo, user.Id, ipAddress, userAgent, false, "Invalid password");
             return ServiceActionResult<JwtLoginResponse>.OK(
-                JwtLoginResponse.Failure("Invalid email or password."));
+                JwtLoginResponse.Failure("Invalid email or password.", ErrorCodes.InvalidCredentials));
         }
 
         var roles = await _userManager.GetRolesAsync(user);

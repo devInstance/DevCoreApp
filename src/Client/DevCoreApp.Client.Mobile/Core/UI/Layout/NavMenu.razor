@@ -1,10 +1,11 @@
 @inject IAuthService Auth
 @inject NavigationManager Navigation
+@inject IStringLocalizer<Texts> L
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
         <a class="navbar-brand" href="">DevCoreApp</a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+        <button title="@L["Mobile_NavigationMenu"]" class="navbar-toggler" @onclick="ToggleNavMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
     </div>
@@ -14,19 +15,19 @@
     <nav class="nav flex-column">
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> @L["Home"]
             </NavLink>
         </div>
         <AuthorizeView>
             <Authorized>
                 <div class="nav-item px-3">
                     <NavLink class="nav-link" href="profile">
-                        <span class="bi bi-person-fill-nav-menu" aria-hidden="true"></span> Profile
+                        <span class="bi bi-person-fill-nav-menu" aria-hidden="true"></span> @L["Profile"]
                     </NavLink>
                 </div>
                 <div class="nav-item px-3">
                     <button class="nav-link btn btn-link text-start w-100" @onclick="SignOutAsync">
-                        <span class="bi bi-box-arrow-right-nav-menu" aria-hidden="true"></span> Sign out
+                        <span class="bi bi-box-arrow-right-nav-menu" aria-hidden="true"></span> @L["SignOut"]
                     </button>
                 </div>
             </Authorized>

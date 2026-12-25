@@ -6,6 +6,7 @@ using DevInstance.DevCoreApp.Server.Services.Core.Background;
 using DevInstance.DevCoreApp.Server.Services.Core.Background.Requests;
 using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.DevCoreApp.Server.Services.Core.Files;
+using DevInstance.DevCoreApp.Server.Services.Core.Localization;
 using DevInstance.DevCoreApp.Server.Services.Core.Notifications.Templates;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
@@ -44,6 +45,7 @@ public class UserProfileService : BaseService, IUserProfileService
     private IPermissionService PermissionService { get; }
     private IAdminScope AdminScope { get; }
     private IUserAccessGuard AccessGuard { get; }
+    private ILanguageService Languages { get; }
 
     private IScopeLog log;
 
@@ -61,7 +63,8 @@ public class UserProfileService : BaseService, IUserProfileService
                               IConfiguration configuration,
                               IPermissionService permissionService,
                               IAdminScope adminScope,
-                              IUserAccessGuard accessGuard)
+                              IUserAccessGuard accessGuard,
+                              ILanguageService languages)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
@@ -77,6 +80,7 @@ public class UserProfileService : BaseService, IUserProfileService
         PermissionService = permissionService;
         AdminScope = adminScope;
         AccessGuard = accessGuard;
+        Languages = languages;
     }
 
     public ServiceActionResult<UserProfileItem> GetCurrentUser()
@@ -221,7 +225,7 @@ public class UserProfileService : BaseService, IUserProfileService
         => CreateUserAsync(newUser, role, null);
 
     public async Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(
-        UserProfileItem newUser, string role, string? organizationPublicId)
+        UserProfileItem newUser, string role, string? organizationPublicId, string? language = null)
     {
         using var l = log.TraceScope();
 
@@ -229,6 +233,11 @@ public class UserProfileService : BaseService, IUserProfileService
         if (string.IsNullOrWhiteSpace(role))
         {
             throw new BadRequestException("Please select a role.");
+        }
+
+        if (language != null)
+        {
+            language = Languages.Require(language);
         }
 
         role = await AccessGuard.EnsureCanGrantRoleAsync(role);
@@ -287,6 +296,12 @@ public class UserProfileService : BaseService, IUserProfileService
         l.I($"UserProfile created for user {newUser.Email} with INITIATED status.");
 
         await AssignOrganizationAsync(repo, user, organizationId);
+
+        // The invitation's language is also the new user's, until they choose another.
+        if (language != null)
+        {
+            await Languages.SetRecipientLanguageAsync(user.Id, language);
+        }
 
         // Queue the invitation email
         await SendInvitationEmailAsync(user, userProfile, organizationId);
@@ -619,7 +634,7 @@ public class UserProfileService : BaseService, IUserProfileService
         {
             ["FirstName"] = userProfile.FirstName,
             ["Link"] = link
-        });
+        }, await Languages.GetRecipientLanguageAsync(user.Id));
 
         // TODO: We should not instantiate EmailRequest here directly, but use a factory or builder pattern
         // We should inroduce a new interface IDevCoreEmailSender and implement it in IdentityEmailSender along with IEmailSender<ApplicationUser>

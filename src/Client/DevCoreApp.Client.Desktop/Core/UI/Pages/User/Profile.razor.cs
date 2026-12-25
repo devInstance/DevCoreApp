@@ -1,5 +1,6 @@
 using DevInstance.BlazorToolkit.Services;
 using DevInstance.DevCoreApp.Client.Services.Core.Auth;
+using DevInstance.DevCoreApp.Client.Services.Core.Localization;
 using DevInstance.DevCoreApp.Client.Services.Core.Me;
 using DevInstance.DevCoreApp.Client.Services.Core.Users;
 using DevInstance.DevCoreApp.Shared.Model.Core;
@@ -12,6 +13,7 @@ public partial class Profile
     [Inject] private IMeService Me { get; set; } = default!;
     [Inject] private IProfilePictureService Pictures { get; set; } = default!;
     [Inject] private ICurrentUserState CurrentUser { get; set; } = default!;
+    [Inject] private ClientLanguage Language { get; set; } = default!;
 
     [CascadingParameter] private IServiceExecutionHost Host { get; set; } = default!;
 
@@ -45,7 +47,7 @@ public partial class Profile
             result =>
             {
                 Input = result;
-                successMessage = "Profile updated successfully.";
+                successMessage = L["Profile_Saved"];
                 // Re-read api/me so the new name and time zone apply across the app.
                 CurrentUser.Reload();
             });

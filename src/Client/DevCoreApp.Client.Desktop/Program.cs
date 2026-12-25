@@ -3,6 +3,7 @@ using DevInstance.DevCoreApp.Client.Desktop.Core.Modules;
 using DevInstance.DevCoreApp.Client.Desktop.Core.UI;
 using DevInstance.DevCoreApp.Client.Services.Core;
 using DevInstance.DevCoreApp.Client.Services.Core.Api;
+using DevInstance.DevCoreApp.Client.Services.Core.Localization;
 using DevInstance.DevCoreApp.Client.Services.Core.Time;
 using DevInstance.LogScope.Extensions;
 using DevInstance.LogScope.Formatters;
@@ -44,6 +45,9 @@ public class Program
 
         // Grid column definitions format dates through this static facade (see LocalClock).
         LocalClock.Service = host.Services.GetRequiredService<ILocalTimeService>();
+
+        // Before the app starts: language resources are loaded only then.
+        await host.Services.GetRequiredService<ClientLanguage>().InitializeAsync();
 
         await host.RunAsync();
     }

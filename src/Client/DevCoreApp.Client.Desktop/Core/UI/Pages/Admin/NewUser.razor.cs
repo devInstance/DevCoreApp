@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using DevInstance.BlazorToolkit.Services;
+using DevInstance.DevCoreApp.Client.Services.Core.Localization;
 using DevInstance.DevCoreApp.Client.Services.Core.Organizations;
 using DevInstance.DevCoreApp.Client.Services.Core.Users;
 using DevInstance.DevCoreApp.Shared.Model.Core;
@@ -19,6 +20,9 @@ public partial class NewUser
     [Inject]
     private NavigationManager NavigationManager { get; set; } = default!;
 
+    [Inject]
+    private ClientLanguage Language { get; set; } = default!;
+
     [CascadingParameter]
     private IServiceExecutionHost Host { get; set; } = default!;
 
@@ -27,6 +31,8 @@ public partial class NewUser
 
     
     private string SelectedRole { get; set; } = "";
+
+    private string SelectedLanguage { get; set; } = "";
 
     private List<string> AvailableRoles { get; set; } = new();
 
@@ -42,6 +48,7 @@ public partial class NewUser
     protected override async Task OnInitializedAsync()
     {
         Input ??= new();
+        SelectedLanguage = Language.Current;
 
         await Host.BeginServiceCall()
             .DispatchCall(
@@ -81,7 +88,8 @@ public partial class NewUser
         }
 
         await Host.ServiceSubmitAsync(
-            async () => await UserService.CreateUserAsync(Input, SelectedRole, OrganizationIdOrNull),
+            async () => await UserService.CreateUserAsync(Input, SelectedRole, OrganizationIdOrNull,
+                Language.Supported.HasChoice ? SelectedLanguage : null),
             success: user => NavigationManager.NavigateTo($"/admin/users/{user!.Id}/edit"));
     }
 }

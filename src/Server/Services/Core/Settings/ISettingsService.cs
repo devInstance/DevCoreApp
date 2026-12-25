@@ -27,6 +27,12 @@ public interface ISettingsService
     Task<T?> GetSystemAsync<T>(string category, string key);
 
     /// <summary>
+    /// Gets the value of the given user, who need not be the signed-in one, and falls back to the system-level
+    /// value. Organization values are ignored. <paramref name="userId"/> is the <c>ApplicationUser</c> id.
+    /// </summary>
+    Task<T?> GetForUserAsync<T>(string category, string key, Guid userId);
+
+    /// <summary>
     /// Sets a setting value at the most specific scope available for the current context.
     /// If userId is resolved, sets at user scope; otherwise falls back to org then system.
     /// To set at a specific scope, use the overload with explicit scope parameters.

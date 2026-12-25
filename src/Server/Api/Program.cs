@@ -31,6 +31,7 @@ using DevInstance.DevCoreApp.Server.EmailProcessor.Ses;
 using DevInstance.DevCoreApp.Server.StorageProcessor.Local;
 using DevInstance.DevCoreApp.Server.StorageProcessor.S3;
 using DevInstance.DevCoreApp.Shared.Model.Core.Authentication;
+using DevInstance.DevCoreApp.Shared.Model.Core.Localization;
 using DevInstance.DevCoreApp.Shared.Utils.Core;
 using DevInstance.LogScope.Extensions.SerilogLogger;
 using DevInstance.LogScope.Formatters;
@@ -219,7 +220,8 @@ public class Program
         AddEmailProvider(builder.Services, builder.Configuration);
         AddFileStorage(builder.Services, builder.Configuration);
         builder.Services.AddSingleton<IEmailTemplateService, EmailTemplateService>(); //TODO: use webservice toolkit for it
-        builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityEmailSender>();
+        builder.Services.AddScoped<IEmailSender<ApplicationUser>, IdentityEmailSender>();
+        builder.Services.AddSingleton(SupportedLanguages.FromConfiguration(builder.Configuration));
         builder.Services.AddLocalization();
 
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();

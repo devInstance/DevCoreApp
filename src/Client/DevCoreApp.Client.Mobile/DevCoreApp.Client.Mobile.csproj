@@ -15,6 +15,8 @@
 		<AssemblyName>DevInstance.DevCoreApp.Client.Mobile</AssemblyName>
 		<RootNamespace>DevInstance.DevCoreApp.Client.Mobile</RootNamespace>
 		<Configurations>Debug;Release;ServiceMocks</Configurations>
+		<!-- The language can differ from the browser's, so load the formats of all of them. -->
+		<BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
 		<!-- A missing component package only warns (RZ10012) and renders nothing; fail the build instead. -->
 		<WarningsAsErrors>$(WarningsAsErrors);RZ10012</WarningsAsErrors>
 	</PropertyGroup>

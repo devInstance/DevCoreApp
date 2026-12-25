@@ -4,6 +4,7 @@ using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Appearance;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 using DevInstance.DevCoreApp.Server.Services.Core.FeatureFlags;
+using DevInstance.DevCoreApp.Server.Services.Core.Localization;
 using DevInstance.DevCoreApp.Server.Services.Core.Notifications;
 using DevInstance.DevCoreApp.Server.Database.Core.Data.Decorators;
 using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags;
@@ -16,7 +17,7 @@ using Microsoft.Extensions.Options;
 namespace DevInstance.DevCoreApp.Server.Services.Core.UserAdmin;
 
 /// <summary>
-/// Composes the current user's profile, roles, effective permissions, enabled feature flags and theme. Roles and
+/// Composes the current user's profile, roles, effective permissions, enabled feature flags, theme and language. Roles and
 /// permissions come from the request's <see cref="ClaimsPrincipal"/> (JWT role claims and the
 /// Permission claims added by PermissionClaimsTransformation), so only the
 /// system administrator check reads extra tables.
@@ -29,6 +30,7 @@ public class CurrentUserService : ICurrentUserService
     private readonly IAuthorizationContext authorizationContext;
     private readonly IPermissionService permissionService;
     private readonly IThemeService themeService;
+    private readonly ILanguageService languageService;
     private readonly NotificationSettings notificationSettings;
     private readonly IFeatureFlagService featureFlags;
     private readonly IConfiguration configuration;
@@ -39,6 +41,7 @@ public class CurrentUserService : ICurrentUserService
                               IAuthorizationContext authorizationContext,
                               IPermissionService permissionService,
                               IThemeService themeService,
+                              ILanguageService languageService,
                               IOptions<NotificationSettings> notificationSettings,
                               IFeatureFlagService featureFlags,
                               IConfiguration configuration,
@@ -48,6 +51,7 @@ public class CurrentUserService : ICurrentUserService
         this.authorizationContext = authorizationContext;
         this.permissionService = permissionService;
         this.themeService = themeService;
+        this.languageService = languageService;
         this.notificationSettings = notificationSettings.Value;
         this.featureFlags = featureFlags;
         this.configuration = configuration;
@@ -84,6 +88,7 @@ public class CurrentUserService : ICurrentUserService
             IsSystemAdministrator = await adminScope.IsSystemAdministratorAsync(),
             Features = features.ToArray(),
             Theme = theme,
+            Language = (await languageService.GetUserLanguageAsync()).Result,
             RealTimeNotifications = notificationSettings.RealTime
         });
     }

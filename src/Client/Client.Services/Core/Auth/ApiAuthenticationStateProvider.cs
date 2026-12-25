@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using DevInstance.DevCoreApp.Client.Services.Core.Localization;
 using DevInstance.DevCoreApp.Client.Services.Core.Me;
 using DevInstance.DevCoreApp.Client.Services.Core.Time;
 using DevInstance.DevCoreApp.Shared.Model.Core.FeatureFlags;
@@ -14,7 +15,7 @@ namespace DevInstance.DevCoreApp.Client.Services.Core.Auth;
 /// <see cref="FeatureClaims.Type"/> claims, so
 /// <c>&lt;AuthorizeView Policy="Admin.Users.View"&gt;</c> works exactly as on the server. These are
 /// for showing and hiding UI only — every endpoint enforces its own policy.
-/// Also applies the user's time zone to <see cref="ILocalTimeService"/>.
+/// Also applies the user's time zone to <see cref="ILocalTimeService"/> and the saved language to <see cref="ClientLanguage"/>.
 /// </summary>
 public sealed class ApiAuthenticationStateProvider : AuthenticationStateProvider, ICurrentUserState, IDisposable
 {
@@ -23,13 +24,15 @@ public sealed class ApiAuthenticationStateProvider : AuthenticationStateProvider
     private readonly AuthTokenStore store;
     private readonly IMeService me;
     private readonly ILocalTimeService time;
+    private readonly ClientLanguage language;
     private Task<AuthenticationState>? state;
 
-    public ApiAuthenticationStateProvider(AuthTokenStore store, IMeService me, ILocalTimeService time)
+    public ApiAuthenticationStateProvider(AuthTokenStore store, IMeService me, ILocalTimeService time, ClientLanguage language)
     {
         this.store = store;
         this.me = me;
         this.time = time;
+        this.language = language;
         store.SignedInChanged += Reload;
     }
 
@@ -62,6 +65,7 @@ public sealed class ApiAuthenticationStateProvider : AuthenticationStateProvider
 
         User = result.Result;
         time.SetTimeZone(User.Profile?.TimeZoneId);
+        await language.ApplySavedAsync(User.Language);
         return new AuthenticationState(BuildPrincipal(User));
     }
 

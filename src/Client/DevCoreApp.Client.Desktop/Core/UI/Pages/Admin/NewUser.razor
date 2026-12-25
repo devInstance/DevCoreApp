@@ -71,6 +71,19 @@
                 <label for="SelectedOrganizationId">Organization</label>
                 <div class="form-text">The user sees this organization's data. Change it later under Edit User &rarr; Organizations.</div>
             </div>
+            @if (Language.Supported.HasChoice)
+            {
+                <div class="form-floating mb-3">
+                    <InputSelect @bind-Value="SelectedLanguage" id="SelectedLanguage" class="form-select">
+                        @foreach (var language in Language.Supported.Codes)
+                        {
+                            <option value="@language">@SupportedLanguages.NameOf(language)</option>
+                        }
+                    </InputSelect>
+                    <label for="SelectedLanguage">Language</label>
+                    <div class="form-text">The invitation is written in this language, and the user starts with it. They can change it in their profile.</div>
+                </div>
+            }
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-lg btn-primary" disabled="@Host.InProgress">
                     @if (Host.InProgress)

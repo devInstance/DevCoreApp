@@ -5,8 +5,9 @@
 @inject IUnreadNotificationsMonitor Monitor
 @inject ICurrentUserState CurrentUser
 @inject IJSRuntime JS
+@inject IStringLocalizer<Texts> L
 
-<button class="btn btn-link position-relative" title="@(Monitor.IsLive ? "Notifications" : "Notifications (updates every minute)")">
+<button class="btn btn-link position-relative" title="@L[Monitor.IsLive ? "Notifications" : "Notifications_Polled"]">
     <i class="bi bi-bell fs-5"></i>
     @if (Monitor.UnreadCount > 0)
     {

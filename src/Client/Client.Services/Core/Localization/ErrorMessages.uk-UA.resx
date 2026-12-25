@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Unexpected" xml:space="preserve">
+    <value>Сталася неочікувана помилка.</value>
+  </data>
+  <data name="Client.Unreachable" xml:space="preserve">
+    <value>Не вдалося зв’язатися із сервером. Спробуйте ще раз.</value>
+  </data>
+  <data name="Auth.InvalidCredentials" xml:space="preserve">
+    <value>Неправильна електронна адреса або пароль.</value>
+  </data>
+  <data name="Auth.AccountNotActive" xml:space="preserve">
+    <value>Обліковий запис неактивний.</value>
+  </data>
+  <data name="Account.RegistrationClosed" xml:space="preserve">
+    <value>Реєстрацію закрито. Попросіть адміністратора надіслати запрошення.</value>
+  </data>
+  <data name="Account.InvalidResetLink" xml:space="preserve">
+    <value>Посилання для скидання пароля недійсне.</value>
+  </data>
+  <data name="Account.InvalidConfirmationLink" xml:space="preserve">
+    <value>Посилання для підтвердження недійсне або застаріле.</value>
+  </data>
+  <data name="Account.InvalidInvitationLink" xml:space="preserve">
+    <value>Запрошення недійсне або застаріле.</value>
+  </data>
+  <data name="Me.UnsupportedLanguage" xml:space="preserve">
+    <value>Ця мова не підтримується.</value>
+  </data>
+  <data name="Consent.NoOrganization" xml:space="preserve">
+    <value>Ваш обліковий запис не належить до жодної організації, тому підключити застосунок не можна.</value>
+  </data>
+  <data name="Consent.ChooseOrganization" xml:space="preserve">
+    <value>Виберіть одну зі своїх організацій.</value>
+  </data>
+  <data name="Consent.NotFound" xml:space="preserve">
+    <value>Запит на підключення не знайдено. Почніть знову із застосунку, який підключаєте.</value>
+  </data>
+  <data name="Consent.Answered" xml:space="preserve">
+    <value>На цей запит на підключення вже дано відповідь.</value>
+  </data>
+  <data name="Consent.Expired" xml:space="preserve">
+    <value>Термін дії запиту на підключення минув. Почніть знову із застосунку, який підключаєте.</value>
+  </data>
+  <data name="Identity.DefaultError" xml:space="preserve">
+    <value>Сталася невідома помилка.</value>
+  </data>
+  <data name="Identity.ConcurrencyFailure" xml:space="preserve">
+    <value>Обліковий запис щойно змінено. Спробуйте ще раз.</value>
+  </data>
+  <data name="Identity.InvalidToken" xml:space="preserve">
+    <value>Посилання недійсне або застаріле.</value>
+  </data>
+  <data name="Identity.InvalidEmail" xml:space="preserve">
+    <value>Неправильна електронна адреса.</value>
+  </data>
+  <data name="Identity.InvalidUserName" xml:space="preserve">
+    <value>Неправильна електронна адреса.</value>
+  </data>
+  <data name="Identity.DuplicateEmail" xml:space="preserve">
+    <value>Ця електронна адреса вже використовується.</value>
+  </data>
+  <data name="Identity.DuplicateUserName" xml:space="preserve">
+    <value>Ця електронна адреса вже використовується.</value>
+  </data>
+  <data name="Identity.UserAlreadyHasPassword" xml:space="preserve">
+    <value>Обліковий запис уже має пароль.</value>
+  </data>
+  <data name="Identity.PasswordTooShort" xml:space="preserve">
+    <value>Пароль закороткий. Мінімальна довжина: {0}.</value>
+  </data>
+  <data name="Identity.PasswordRequiresUniqueChars" xml:space="preserve">
+    <value>У паролі замало різних символів. Мінімум: {0}.</value>
+  </data>
+  <data name="Identity.PasswordRequiresNonAlphanumeric" xml:space="preserve">
+    <value>Пароль має містити символ, який не є літерою чи цифрою.</value>
+  </data>
+  <data name="Identity.PasswordRequiresDigit" xml:space="preserve">
+    <value>Пароль має містити цифру.</value>
+  </data>
+  <data name="Identity.PasswordRequiresLower" xml:space="preserve">
+    <value>Пароль має містити малу літеру.</value>
+  </data>
+  <data name="Identity.PasswordRequiresUpper" xml:space="preserve">
+    <value>Пароль має містити велику літеру.</value>
+  </data>
+</root>

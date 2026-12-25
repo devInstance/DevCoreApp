@@ -34,9 +34,9 @@ public class UserProfileService : ApiServiceBase, IUserProfileService
     public Task<ServiceActionResult<List<string>>> GetAvailableRolesAsync() =>
         CallAsync(() => Api<List<string>>("api/users/roles").Get().ExecuteAsync());
 
-    public Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role, string? organizationPublicId) =>
+    public Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(UserProfileItem newUser, string role, string? organizationPublicId, string? language = null) =>
         CallAsync(() => Api<UserProfileItem>("api/users")
-            .Post<CreateUserRequest>(new CreateUserRequest { User = newUser, Role = role, OrganizationId = organizationPublicId! })
+            .Post<CreateUserRequest>(new CreateUserRequest { User = newUser, Role = role, OrganizationId = organizationPublicId!, Language = language })
             .ExecuteAsync());
 
     public Task<ServiceActionResult<UserProfileItem>> UpdateUserAsync(string id, UserProfileItem updatedUser, string role) =>

@@ -3,10 +3,11 @@
 @inject IMeService Me
 @inject ICurrentUserState CurrentUser
 @inject ILocalTimeService Time
+@inject IStringLocalizer<Texts> L
 
-<PageTitle>Profile</PageTitle>
+<PageTitle>@L["Profile"]</PageTitle>
 
-<h1 class="h4 mb-3">Profile</h1>
+<h1 class="h4 mb-3">@L["Profile"]</h1>
 
 <ErrorMessageBanner IsError="Host.IsError" Message="@Host.ErrorMessage" />
 
@@ -18,35 +19,37 @@ else
 {
     @if (saved)
     {
-        <div class="alert alert-success">Saved.</div>
+        <div class="alert alert-success">@L["Mobile_Saved"]</div>
     }
 
     <EditForm Model="Input" OnValidSubmit="SaveAsync">
-        <DataAnnotationsValidator />
+        <LocalizedValidator />
 
         <div class="mb-3">
-            <label for="firstName" class="form-label">First name</label>
+            <label for="firstName" class="form-label">@L["Mobile_FirstName"]</label>
             <InputText @bind-Value="Input.FirstName" id="firstName" class="form-control form-control-lg" />
         </div>
         <div class="mb-3">
-            <label for="lastName" class="form-label">Last name</label>
+            <label for="lastName" class="form-label">@L["Mobile_LastName"]</label>
             <InputText @bind-Value="Input.LastName" id="lastName" class="form-control form-control-lg" />
         </div>
         <div class="mb-3">
-            <label for="phone" class="form-label">Phone</label>
+            <label for="phone" class="form-label">@L["Mobile_Phone"]</label>
             <InputText @bind-Value="Input.PhoneNumber" id="phone" type="tel" class="form-control form-control-lg" />
         </div>
         <div class="mb-3">
-            <label class="form-label">Email</label>
+            <label class="form-label">@L["Email"]</label>
             <input class="form-control form-control-lg" value="@Input.Email" disabled />
         </div>
 
         <p class="text-muted small">
-            Member since @Time.Format(Input.CreateDate, "D") (@Time.TimeZone.DisplayName)
+            @L["Mobile_MemberSince", Time.Format(Input.CreateDate, "D"), Time.TimeZone.DisplayName]
         </p>
 
-        <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@Host.InProgress">Save</button>
+        <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@Host.InProgress">@L["Mobile_Save"]</button>
     </EditForm>
+
+    <LanguagePicker />
 }
 
 @code {

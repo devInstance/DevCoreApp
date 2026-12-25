@@ -10,6 +10,7 @@ using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.DevCoreApp.Shared.Model.Core.OAuth;
 using DevInstance.DevCoreApp.Shared.Utils.Core;
+using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.WebServiceToolkit.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -137,7 +138,8 @@ public class OAuthAuthorizationService : BaseService, IOAuthAuthorizationService
 
         if (organizations.Count == 0)
         {
-            throw new BusinessRuleException("Your account is not assigned to an organization, so it cannot connect apps.");
+            throw new BusinessRuleException("Your account is not assigned to an organization, so it cannot connect apps.")
+                .WithCode(ErrorCodes.ConsentNoOrganization);
         }
 
         return ServiceActionResult<OAuthConsentItem>.OK(new OAuthConsentItem
@@ -170,7 +172,8 @@ public class OAuthAuthorizationService : BaseService, IOAuthAuthorizationService
             : await repo.GetOrganizationsQuery(profile).ByPublicId(approval.OrganizationId).Select().FirstOrDefaultAsync();
         if (organization == null || !operationContext.VisibleOrganizationIds.Contains(organization.Id))
         {
-            throw new BadRequestException("Choose one of your organizations.", nameof(OAuthConsentApproval.OrganizationId));
+            throw new BadRequestException("Choose one of your organizations.", nameof(OAuthConsentApproval.OrganizationId))
+                .WithCode(ErrorCodes.ConsentChooseOrganization);
         }
 
         var code = OAuthTokenFormat.NewCode();
@@ -222,15 +225,18 @@ public class OAuthAuthorizationService : BaseService, IOAuthAuthorizationService
             .WithClient().ByPublicId(requestId).Select().FirstOrDefaultAsync();
         if (pending == null || pending.OAuthClient == null || !pending.OAuthClient.IsActive)
         {
-            throw new RecordNotFoundException("This connection request was not found. Start again from the app you are connecting.");
+            throw new RecordNotFoundException("This connection request was not found. Start again from the app you are connecting.")
+                .WithCode(ErrorCodes.ConsentNotFound);
         }
         if (pending.ApprovedAt.HasValue || pending.DeniedAt.HasValue)
         {
-            throw new RecordConflictException("This connection request has already been answered.");
+            throw new RecordConflictException("This connection request has already been answered.")
+                .WithCode(ErrorCodes.ConsentAnswered);
         }
         if (pending.ExpiresAt <= TimeProvider.CurrentTime)
         {
-            throw new BusinessRuleException("This connection request has expired. Start again from the app you are connecting.");
+            throw new BusinessRuleException("This connection request has expired. Start again from the app you are connecting.")
+                .WithCode(ErrorCodes.ConsentExpired);
         }
         return pending;
     }

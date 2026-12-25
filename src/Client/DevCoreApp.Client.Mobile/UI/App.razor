@@ -1,3 +1,5 @@
+@inject IStringLocalizer<Texts> L
+
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Core.UI.Pages.NotFound)">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
@@ -8,7 +10,7 @@
                 }
                 else
                 {
-                    <div class="alert alert-warning m-3">You do not have permission to view this page.</div>
+                    <div class="alert alert-warning m-3">@L["NoAccess"]</div>
                 }
             </NotAuthorized>
             <Authorizing>

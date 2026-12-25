@@ -219,7 +219,7 @@ public class UserProfileServiceMock : IUserProfileService
         => CreateUserAsync(newUser, role, null);
 
     public async Task<ServiceActionResult<UserProfileItem>> CreateUserAsync(
-        UserProfileItem newUser, string role, string? organizationPublicId)
+        UserProfileItem newUser, string role, string? organizationPublicId, string? language = null)
     {
         newUser.Id = IdGenerator.New();
         newUser.Roles = role;

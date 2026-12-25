@@ -31,6 +31,9 @@ public class CurrentUserItem
     /// <summary>"Light", "Dark" or "System".</summary>
     public string Theme { get; set; }
 
+    /// <summary>Saved language, such as "uk-UA". Null when none is saved or it is no longer supported.</summary>
+    public string? Language { get; set; }
+
     /// <summary>
     /// Whether this server pushes notifications over SignalR (<c>Notifications:RealTime</c>).
     /// When false the client must not connect to the hub and polls instead.

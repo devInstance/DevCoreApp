@@ -2,20 +2,21 @@
 @using DevInstance.DevCoreApp.Client.Services.Core.Auth
 @inject DesktopExtensions Extensions
 @inject ICurrentUserState CurrentUser
+@inject IStringLocalizer<Texts> L
 
 <div class="sidebar-nav">
     <nav class="nav flex-column">
         <div class="nav-item">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
                 <i class="bi bi-house-door me-2"></i>
-                <span>Home</span>
+                <span>@L["Home"]</span>
             </NavLink>
         </div>
         <AuthorizeView>
             <div class="nav-item">
                 <NavLink class="nav-link" href="user/profile">
                     <i class="bi bi-person me-2"></i>
-                    <span>My Profile</span>
+                    <span>@L["MyProfile"]</span>
                 </NavLink>
             </div>
 

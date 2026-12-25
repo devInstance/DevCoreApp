@@ -2,10 +2,11 @@
 @using DevInstance.DevCoreApp.Shared.Model.Core.Authentication
 @inject IAuthService Auth
 @inject DevInstance.DevCoreApp.Client.Services.Core.Account.IAccountService Account
+@inject IStringLocalizer<Texts> L
 @inject NavigationManager Navigation
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 
-<PageTitle>Log in</PageTitle>
+<PageTitle>@L["Login_Title"]</PageTitle>
 
 @if (ready)
 {
@@ -13,14 +14,14 @@
     <div class="col-md-6 col-lg-4">
         <div class="card shadow-sm">
             <div class="card-body p-4">
-                <h1 class="h4 mb-4 text-center">Log in</h1>
+                <h1 class="h4 mb-4 text-center">@L["Login_Title"]</h1>
 
                 @if (setupRequired)
                 {
                     @* /setup is a server page, not a client route: target="_top" makes the browser load it,
                        from the Api host (a standalone dev server would answer with its own 404). *@
                     <div class="alert alert-info" role="alert">
-                        No accounts exist yet. <a href="@SetupUrl" target="_top" class="alert-link">Set up the owner account</a> first.
+                        @SetupRequiredText
                     </div>
                 }
 
@@ -30,23 +31,23 @@
                 }
 
                 <EditForm Model="Input" OnValidSubmit="LoginAsync">
-                    <DataAnnotationsValidator />
+                    <LocalizedValidator />
 
                     <div class="form-floating mb-3">
                         <InputText @bind-Value="Input.Email" id="email" class="form-control" autocomplete="username" placeholder="name@example.com" />
-                        <label for="email">Email</label>
+                        <label for="email">@L["Email"]</label>
                         <ValidationMessage For="() => Input.Email" class="text-danger" />
                     </div>
 
                     <div class="form-floating mb-3">
                         <InputText type="password" @bind-Value="Input.Password" id="password" class="form-control" autocomplete="current-password" placeholder="password" />
-                        <label for="password">Password</label>
+                        <label for="password">@L["Password"]</label>
                         <ValidationMessage For="() => Input.Password" class="text-danger" />
                     </div>
 
                     <div class="form-check mb-3">
                         <InputCheckbox @bind-Value="Input.RememberMe" id="remember-me" class="form-check-input" />
-                        <label class="form-check-label" for="remember-me">Stay logged in</label>
+                        <label class="form-check-label" for="remember-me">@L["Login_RememberMe"]</label>
                     </div>
 
                     <button type="submit" class="w-100 btn btn-primary mb-3" disabled="@Host.InProgress">
@@ -54,17 +55,18 @@
                         {
                             <span class="spinner-border spinner-border-sm me-1" role="status"></span>
                         }
-                        Log in
+                        @L["LogIn"]
                     </button>
 
-                    <div class="d-flex justify-content-between">
-                        <a href="account/forgot-password" class="text-decoration-none">Forgot your password?</a>
+                    <div class="d-flex justify-content-between mb-3">
+                        <a href="account/forgot-password" class="text-decoration-none">@L["Login_ForgotPassword"]</a>
                         @if (registrationEnabled)
                         {
-                            <a href="account/register" class="text-decoration-none">Register</a>
+                            <a href="account/register" class="text-decoration-none">@L["Register"]</a>
                         }
                     </div>
                 </EditForm>
+                <div class="d-flex justify-content-center"><LanguagePicker /></div>
             </div>
         </div>
     </div>
@@ -87,6 +89,10 @@
     private string SetupUrl => new Uri(
         DevInstance.DevCoreApp.Client.Services.Core.Api.ApiBaseAddress.Resolve(Configuration, Navigation.BaseUri),
         "setup").ToString();
+
+    // A link inside a sentence: the text has placeholders for its tags, since the word order differs by language.
+    private MarkupString SetupRequiredText => new(L["Login_SetupRequired",
+        $"<a href=\"{System.Net.WebUtility.HtmlEncode(SetupUrl)}\" target=\"_top\" class=\"alert-link\">", "</a>"]);
 
     protected override async Task OnInitializedAsync()
     {

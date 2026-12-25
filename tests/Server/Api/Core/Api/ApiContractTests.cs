@@ -71,6 +71,18 @@ public class ApiContractTests
         Assert.DoesNotContain("\"success\"", json);
     }
 
+    [Theory]
+    [InlineData("coded", "\"details\":[{\"code\":\"Account.InvalidResetLink\",\"args\":[\"a\"]}]")]
+    [InlineData("unexpected", "\"details\":[{\"code\":\"Unexpected\",\"args\":[]}]")]
+    public async Task an_error_carries_its_code_for_the_client_to_translate(string kind, string expected)
+    {
+        var (app, client) = await StartAsync();
+        await using var _ = app;
+
+        Assert.Contains(expected, await (await client.GetAsync($"/api/test/throws/{kind}")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain("details", await (await client.GetAsync("/api/test/throws/notfound")).Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task null_result_is_json_null_not_204()
     {
