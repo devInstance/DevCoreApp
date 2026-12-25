@@ -9,4 +9,10 @@ namespace DevInstance.DevCoreApp.Server.Database.Core.Data;
 public interface IAppDbContextFactory
 {
     ApplicationDbContext CreateDbContext();
+
+    /// <summary>
+    /// Like <see cref="CreateDbContext"/>, but the returned context reads every organization's rows
+    /// (<see cref="SystemScopeOperationContext"/>). Use <see cref="IQueryRepositoryFactory.CreateSystem"/>.
+    /// </summary>
+    ApplicationDbContext CreateSystemDbContext();
 }

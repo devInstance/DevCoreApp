@@ -167,6 +167,7 @@ public class Program
         builder.Services.AddScoped<IDataSeeder, OrganizationDataSeeder>();
         builder.Services.AddScoped<IDataSeeder, SettingsDataSeeder>();
         builder.Services.AddScoped<IDataSeeder, PermissionSeeder>();
+        builder.Services.AddScoped<IDataSeeder, OwnerOrganizationSeeder>();
         builder.Services.AddScoped<IDataSeeder, ApiKeyDataSeeder>();
 
 #if DEBUG || SERVICEMOCKS

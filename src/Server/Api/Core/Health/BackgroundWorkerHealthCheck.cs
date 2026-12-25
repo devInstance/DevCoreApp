@@ -8,14 +8,14 @@ namespace DevInstance.DevCoreApp.Server.Api.Core.Health;
 public class BackgroundWorkerHealthCheck : IHealthCheck
 {
     private readonly IBackgroundWorker _worker;
-    private readonly IQueryRepository _repository;
+    private readonly IQueryRepositoryFactory _repositoryFactory;
     private static readonly TimeSpan HeartbeatThreshold = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan StaleRunningThreshold = TimeSpan.FromMinutes(15);
 
-    public BackgroundWorkerHealthCheck(IBackgroundWorker worker, IQueryRepository repository)
+    public BackgroundWorkerHealthCheck(IBackgroundWorker worker, IQueryRepositoryFactory repositoryFactory)
     {
         _worker = worker;
-        _repository = repository;
+        _repositoryFactory = repositoryFactory;
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(
@@ -24,7 +24,9 @@ public class BackgroundWorkerHealthCheck : IHealthCheck
     {
         var now = DateTime.UtcNow;
         var staleRunningCutoff = now - StaleRunningThreshold;
-        var taskQuery = _repository.GetBackgroundTaskQuery(null!);
+        // The probe is anonymous and reports on the tasks of every organization.
+        await using var repository = _repositoryFactory.CreateSystem();
+        var taskQuery = repository.GetBackgroundTaskQuery(null!);
         var dbQueuedCount = await taskQuery.CountByStatusAsync(BackgroundTaskStatus.Queued, cancellationToken);
         var dbDueQueuedCount = await taskQuery.CountDueQueuedAsync(now, cancellationToken);
         var dbRunningCount = await taskQuery.CountByStatusAsync(BackgroundTaskStatus.Running, cancellationToken);

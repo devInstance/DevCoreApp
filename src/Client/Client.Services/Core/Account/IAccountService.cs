@@ -11,6 +11,9 @@ public interface IAccountService
 {
     Task<ServiceActionResult<RegisterResult>> RegisterAsync(RegisterParameters input);
 
+    /// <summary>Whether anyone may register. When false, accounts come from an administrator's invitation.</summary>
+    Task<ServiceActionResult<bool>> IsRegistrationEnabledAsync();
+
     /// <summary>Succeeds whether or not the email exists, so it cannot be used to probe accounts.</summary>
     Task<ServiceActionResult<bool>> SendPasswordResetLinkAsync(ForgotPasswordParameters input);
 

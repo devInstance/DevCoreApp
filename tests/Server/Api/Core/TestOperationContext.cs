@@ -14,8 +14,8 @@ namespace DevInstance.DevCoreApp.Server.Tests.Core;
 
 /// <summary>
 /// The ambient operation context. Set <see cref="PrimaryOrganizationId"/> and
-/// <see cref="VisibleOrganizationIds"/> together — the organization query filter is fail-open on an
-/// empty visible set, so a test that forgets would silently pass against unfiltered data.
+/// <see cref="VisibleOrganizationIds"/> together: with no visible organization the query filter
+/// returns no organization-scoped rows.
 /// </summary>
 public sealed class TestOperationContext : IOperationContext
 {

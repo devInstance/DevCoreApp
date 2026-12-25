@@ -23,4 +23,7 @@ internal sealed class SqlServerAppDbContextFactory : IAppDbContextFactory
 
     public ApplicationDbContext CreateDbContext()
         => new SqlServerApplicationDbContext(_options, _operationContext);
+
+    public ApplicationDbContext CreateSystemDbContext()
+        => new SqlServerApplicationDbContext(_options, new SystemScopeOperationContext(_operationContext));
 }

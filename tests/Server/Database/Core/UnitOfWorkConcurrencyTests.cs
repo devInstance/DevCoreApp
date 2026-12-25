@@ -45,11 +45,14 @@ public class UnitOfWorkConcurrencyTests
 
         public ApplicationDbContext CreateDbContext()
             => new TestApplicationDbContext(_options, _operationContext);
+
+        public ApplicationDbContext CreateSystemDbContext()
+            => new TestApplicationDbContext(_options, new SystemScopeOperationContext(_operationContext));
     }
 
     public UnitOfWorkConcurrencyTests()
     {
-        _operationContext = new TestOperationContext(); // empty VisibleOrganizationIds → filter bypassed (sees all)
+        _operationContext = new TestOperationContext(); // organizations are not organization-scoped, so no scope is needed
         _logManager = new IScopeManagerMock();
         _timeProvider = TimerProviderMock.CreateTimerProvider();
 

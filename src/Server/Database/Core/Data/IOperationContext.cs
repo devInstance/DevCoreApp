@@ -36,9 +36,16 @@ public interface IOperationContext
     /// <summary>
     /// The set of organization IDs the current user is allowed to see.
     /// Used by EF Core global query filters to scope data access.
-    /// Empty until the organization hierarchy feature is implemented.
+    /// Empty or null means no access: the filter then returns no organization-scoped rows.
     /// </summary>
     IReadOnlySet<Guid> VisibleOrganizationIds { get; }
+
+    /// <summary>
+    /// True when the operation may read the rows of every organization. Off unless server code opens a
+    /// unit of work with <see cref="IQueryRepositoryFactory.CreateSystem"/>; the contexts of requests and
+    /// background jobs never turn it on, so it cannot come from a claim, a header or input.
+    /// </summary>
+    bool IsSystemScope => false;
 
     /// <summary>
     /// The IP address of the caller. Populated from HttpContext.Connection.RemoteIpAddress

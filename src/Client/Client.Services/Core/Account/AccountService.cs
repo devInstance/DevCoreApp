@@ -41,9 +41,13 @@ public class AccountService : IAccountService
     public Task<ServiceActionResult<ConfirmEmailResult>> ConfirmEmailAsync(ConfirmEmailRequest request) =>
         PostAsync<ConfirmEmailResult, ConfirmEmailRequest>("confirm-email", request);
 
-    public Task<ServiceActionResult<bool>> IsSetupRequiredAsync() =>
+    private Task<ServiceActionResult<bool>> GetFlagAsync(string action) =>
         BlazorToolkit.Services.Wasm.ServiceUtils.HandleWebApiCallAsync<bool>(async _ =>
-            await apiFactory.Create<bool>(ApiClient.AuthHttpClientName, "api/account/setup-required").Get().ExecuteAsync(), log);
+            await apiFactory.Create<bool>(ApiClient.AuthHttpClientName, $"api/account/{action}").Get().ExecuteAsync(), log);
+
+    public Task<ServiceActionResult<bool>> IsRegistrationEnabledAsync() => GetFlagAsync("registration-enabled");
+
+    public Task<ServiceActionResult<bool>> IsSetupRequiredAsync() => GetFlagAsync("setup-required");
 
     public Task<ServiceActionResult<bool>> SetInvitationPasswordAsync(InvitationPasswordRequest request) =>
         PostAsync<bool, InvitationPasswordRequest>("set-password", request);

@@ -16,8 +16,8 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.AccessTokens;
 /// expired, and its owner passes <see cref="ITokenOwnerVerifier"/> (exists, not locked out, can still
 /// see the token's organization).
 ///
-/// Runs before authentication completes, so the organization query filter is not yet in force (no
-/// visible organizations ⇒ no filter): the lookup by hash spans every organization, as it must.
+/// Runs before authentication completes, when no organization is known yet, so it reads in system scope:
+/// the lookup by hash spans every organization, as it must.
 /// </summary>
 [BlazorService]
 public class PersonalAccessTokenValidator : IPersonalAccessTokenValidator
@@ -50,7 +50,7 @@ public class PersonalAccessTokenValidator : IPersonalAccessTokenValidator
             return PersonalAccessTokenValidationResult.Fail("Malformed access token.");
         }
 
-        await using var repo = repositoryFactory.Create();
+        await using var repo = repositoryFactory.CreateSystem();
         var query = repo.GetPersonalAccessTokenQuery(null!);
         var record = await query.Clone().WithOwner().ByTokenHash(PersonalAccessTokenFormat.Hash(token)).Select().FirstOrDefaultAsync();
 

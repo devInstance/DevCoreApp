@@ -13,7 +13,14 @@ namespace DevInstance.DevCoreApp.Server.Services.Core;
 /// </summary>
 public interface IAccountService
 {
+    /// <summary>403 while <see cref="IsRegistrationEnabledAsync"/> is false.</summary>
     Task<ServiceActionResult<RegisterResult>> RegisterAsync(RegisterParameters input);
+
+    /// <summary>
+    /// Whether anyone may register: the system setting <c>Account.OpenRegistration</c>, off by default.
+    /// Invitations do not depend on it.
+    /// </summary>
+    Task<ServiceActionResult<bool>> IsRegistrationEnabledAsync();
 
     /// <summary>Always succeeds, whether or not the email exists, to prevent enumeration.</summary>
     Task<ServiceActionResult<bool>> SendPasswordResetLinkAsync(ForgotPasswordParameters input);

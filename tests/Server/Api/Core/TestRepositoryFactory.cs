@@ -42,6 +42,12 @@ public sealed class TestRepositoryFactory : IQueryRepositoryFactory
     public IQueryRepository Create()
         => new CoreQueryRepository(logManager, timeProvider, CreateContext());
 
+    /// <summary>Reads every organization's rows, as the production factory's system scope does.</summary>
+    public TestDbContext CreateSystemContext() => new(options, new SystemScopeOperationContext(operationContext));
+
+    public IQueryRepository CreateSystem()
+        => new CoreQueryRepository(logManager, timeProvider, CreateSystemContext());
+
     /// <summary>A database nobody else shares, so tests never see each other's rows.</summary>
     public static DbContextOptions NewDatabase()
         => new DbContextOptionsBuilder()

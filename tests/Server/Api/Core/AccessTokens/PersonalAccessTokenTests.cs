@@ -169,7 +169,7 @@ public class PersonalAccessTokenTests
     private static (PersonalAccessTokenValidator Validator, Mock<UserManager<ApplicationUser>> Users) Validator(
         World world, UserProfile owner, IEnumerable<Guid> visibleOrganizations, bool lockedOut = false)
     {
-        // Authentication runs before any organization is known: an empty visible set, no filter.
+        // Authentication runs before any organization is known: an empty visible set.
         world.Operation.PrimaryOrganizationId = null;
         world.Operation.VisibleOrganizationIds = new HashSet<Guid>();
 

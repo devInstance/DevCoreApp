@@ -88,7 +88,7 @@ public sealed class OAuthMaintenanceHostedService : BackgroundService
         using var l = log.TraceScope();
         using var scope = scopeFactory.CreateScope();
         var time = scope.ServiceProvider.GetRequiredService<ITimeProvider>();
-        await using var repo = scope.ServiceProvider.GetRequiredService<IQueryRepositoryFactory>().Create();
+        await using var repo = scope.ServiceProvider.GetRequiredService<IQueryRepositoryFactory>().CreateSystem();
 
         var now = time.CurrentTime;
         var cutoff = now - Retention;

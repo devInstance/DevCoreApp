@@ -18,9 +18,8 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.OAuth;
 /// except a refresh token presented again within <see cref="RefreshRotationGrace"/> of its use,
 /// which is a client retrying a refresh whose answer it lost.
 ///
-/// The endpoints are anonymous, so the organization query filter is not in force and lookups by
-/// hash span every organization, as they must; rows written here carry the grant's organization
-/// explicitly.
+/// The endpoints are anonymous, so this works in system scope: lookups by hash span every
+/// organization, as they must, and rows written here carry the grant's organization explicitly.
 /// </summary>
 [BlazorService]
 public class OAuthTokenService : BaseService, IOAuthTokenService
@@ -62,7 +61,7 @@ public class OAuthTokenService : BaseService, IOAuthTokenService
     public async Task RevokeAsync(string? token, string? clientId, string? clientSecret)
     {
         using var l = log.TraceScope();
-        await using var repo = RepositoryFactory.Create();
+        await using var repo = RepositoryFactory.CreateSystem();
         var client = await AuthenticateClientAsync(repo, clientId, clientSecret);
 
         if (string.IsNullOrEmpty(token))
@@ -99,7 +98,7 @@ public class OAuthTokenService : BaseService, IOAuthTokenService
             throw OAuthException.InvalidRequest("code and code_verifier are required.");
         }
 
-        await using var repo = RepositoryFactory.Create();
+        await using var repo = RepositoryFactory.CreateSystem();
         var client = await AuthenticateClientAsync(repo, request.ClientId, request.ClientSecret);
         var now = TimeProvider.CurrentTime;
 
@@ -172,7 +171,7 @@ public class OAuthTokenService : BaseService, IOAuthTokenService
             throw OAuthException.InvalidRequest("refresh_token is required.");
         }
 
-        await using var repo = RepositoryFactory.Create();
+        await using var repo = RepositoryFactory.CreateSystem();
         var client = await AuthenticateClientAsync(repo, request.ClientId, request.ClientSecret);
         var now = TimeProvider.CurrentTime;
 

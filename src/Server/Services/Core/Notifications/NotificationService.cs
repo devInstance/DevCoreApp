@@ -70,9 +70,13 @@ public class NotificationService : BaseService, INotificationService
         bool inAppEnabled = true;
         bool emailEnabled = false;
 
+        // The recipient's own rows can be in an organization the sender does not see, so these two reads
+        // (preferences and unread count) are in system scope, always narrowed to the recipient.
+        await using var recipientRepo = RepositoryFactory.CreateSystem();
+
         if (!string.IsNullOrEmpty(category))
         {
-            var preference = await repo.GetUserNotificationPreferenceQuery(null)
+            var preference = await recipientRepo.GetUserNotificationPreferenceQuery(null)
                 .ByUserProfileId(userProfileId)
                 .ByCategory(category)
                 .Select()
@@ -114,7 +118,7 @@ public class NotificationService : BaseService, INotificationService
             await NotificationHub.SendNotificationAsync(
                 userProfile.ApplicationUserId, notificationItem);
 
-            var unreadCount = await repo.GetNotificationQuery(null)
+            var unreadCount = await recipientRepo.GetNotificationQuery(null)
                 .ByUserProfileId(userProfileId)
                 .ByIsRead(false)
                 .Select()

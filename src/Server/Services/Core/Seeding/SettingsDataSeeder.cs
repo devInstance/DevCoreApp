@@ -1,6 +1,7 @@
 using DevInstance.DevCoreApp.Server.Database.Core;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
+using DevInstance.DevCoreApp.Server.Services.Core.Account;
 using Microsoft.EntityFrameworkCore;
 
 namespace DevInstance.DevCoreApp.Server.Services.Core.Seeding;
@@ -52,6 +53,14 @@ public class SettingsDataSeeder : IDataSeeder
             "\"System\"",
             "string",
             "Default application theme preference when no user-specific value exists.",
+            cancellationToken);
+
+        await EnsureSystemSettingAsync(
+            AccountSettings.Category,
+            AccountSettings.OpenRegistration,
+            "false",
+            "bool",
+            "When true, anyone can create an account on the register page. Only the system-level value counts. Invitations work either way.",
             cancellationToken);
     }
 

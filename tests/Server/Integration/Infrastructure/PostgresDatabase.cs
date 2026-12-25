@@ -75,6 +75,7 @@ public sealed class PostgresDatabase : IAsyncLifetime
         }
 
         OperationContext.PrimaryOrganizationId = RootOrganizationId;
+        OperationContext.VisibleOrganizationIds = new HashSet<Guid> { RootOrganizationId };
     }
 
     public async ValueTask DisposeAsync()
@@ -103,12 +104,17 @@ public sealed class PostgresDatabase : IAsyncLifetime
     }
 
     /// <summary>A fresh context on the test database, with the real interceptors.</summary>
-    public ApplicationDbContext CreateContext()
+    public ApplicationDbContext CreateContext() => CreateContext(OperationContext);
+
+    /// <summary>Like <see cref="CreateContext()"/>, but reads every organization's rows.</summary>
+    public ApplicationDbContext CreateSystemContext() => CreateContext(new SystemScopeOperationContext(OperationContext));
+
+    private PostgresApplicationDbContext CreateContext(IOperationContext operationContext)
     {
         var options = new DbContextOptionsBuilder<PostgresApplicationDbContext>()
             .UseNpgsql(ConnectionString, b => b.MigrationsAssembly("DevInstance.DevCoreApp.Server.Database.Postgres"))
             .Options;
-        return new PostgresApplicationDbContext(options, OperationContext);
+        return new PostgresApplicationDbContext(options, operationContext);
     }
 
     /// <summary>

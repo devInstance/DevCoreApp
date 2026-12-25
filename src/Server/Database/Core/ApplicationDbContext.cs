@@ -11,13 +11,20 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace DevInstance.DevCoreApp.Server.Database.Core;
 
 public abstract partial class ApplicationDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>, IDataProtectionKeyContext
 {
+    private static readonly IReadOnlySet<Guid> NoOrganizations = new HashSet<Guid>();
+
     private readonly IOperationContext _operationContext;
+
+    // Read by the organization query filter; EF evaluates them for every query of this instance.
+    private bool IsSystemScope => _operationContext.IsSystemScope;
+    private IReadOnlySet<Guid> VisibleOrganizationIds => _operationContext.VisibleOrganizationIds ?? NoOrganizations;
 
     public DbSet<UserProfile> UserProfiles { get; set; }
     public DbSet<GridProfile> GridProfiles { get; set; }
@@ -565,11 +572,10 @@ public abstract partial class ApplicationDbContext : IdentityDbContext<Applicati
         }
     }
 
+    // Fails closed: without system scope, no visible organizations means no rows.
     private void ApplyFilterToEntity<T>(ModelBuilder builder) where T : class, IOrganizationScoped
     {
         builder.Entity<T>().HasQueryFilter(e =>
-            _operationContext.VisibleOrganizationIds == null ||
-            _operationContext.VisibleOrganizationIds.Count == 0 ||
-            _operationContext.VisibleOrganizationIds.Contains(e.OrganizationId));
+            IsSystemScope || VisibleOrganizationIds.Contains(e.OrganizationId));
     }
 }

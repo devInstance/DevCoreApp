@@ -47,11 +47,15 @@ public class SettingsService : ISettingsService, ISettingsActionService, ISettin
         _cache = cache;
     }
 
-    public async Task<T?> GetAsync<T>(string category, string key)
+    public Task<T?> GetAsync<T>(string category, string key) => GetAsync<T>(category, key, ResolveContext());
+
+    // An empty context matches no user, organization or tenant row, which leaves the system one.
+    public Task<T?> GetSystemAsync<T>(string category, string key) => GetAsync<T>(category, key, default(SettingsContext));
+
+    private async Task<T?> GetAsync<T>(string category, string key, SettingsContext context)
     {
         using var l = _log.TraceScope();
 
-        var context = ResolveContext();
         var cacheKey = BuildCacheKey(category, key, context);
 
         if (_cache.TryGetValue(cacheKey, out object? cached))

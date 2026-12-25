@@ -44,6 +44,7 @@ inside one operation shares one context (multi-step writes stay one unit of work
 public interface IAppDbContextFactory
 {
     ApplicationDbContext CreateDbContext();
+    ApplicationDbContext CreateSystemDbContext();   // organization filter off for this context
 }
 ```
 
@@ -61,6 +62,9 @@ public sealed class PostgresAppDbContextFactory : IAppDbContextFactory
 
     public ApplicationDbContext CreateDbContext()
         => new PostgresApplicationDbContext(_options, _operationContext);
+
+    public ApplicationDbContext CreateSystemDbContext()
+        => new PostgresApplicationDbContext(_options, new SystemScopeOperationContext(_operationContext));
 }
 ```
 
@@ -68,7 +72,7 @@ public sealed class PostgresAppDbContextFactory : IAppDbContextFactory
 its context:
 
 ```csharp
-public interface IQueryRepositoryFactory { IQueryRepository Create(); }
+public interface IQueryRepositoryFactory { IQueryRepository Create(); IQueryRepository CreateSystem(); }
 
 public sealed class QueryRepositoryFactory : IQueryRepositoryFactory
 {
@@ -78,6 +82,7 @@ public sealed class QueryRepositoryFactory : IQueryRepositoryFactory
     // ...ctor...
     public IQueryRepository Create()
         => new CoreQueryRepository(_logManager, _timeProvider, _contextFactory.CreateDbContext(), ownsContext: true);
+    // CreateSystem() is the same over CreateSystemDbContext(). When to use it: docs/OperationContext.md, "System scope".
 }
 ```
 

@@ -26,4 +26,7 @@ public sealed class QueryRepositoryFactory : IQueryRepositoryFactory
 
     public IQueryRepository Create()
         => new CoreQueryRepository(_logManager, _timeProvider, _contextFactory.CreateDbContext(), ownsContext: true);
+
+    public IQueryRepository CreateSystem()
+        => new CoreQueryRepository(_logManager, _timeProvider, _contextFactory.CreateSystemDbContext(), ownsContext: true);
 }

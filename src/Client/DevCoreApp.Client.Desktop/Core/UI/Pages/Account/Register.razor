@@ -11,7 +11,16 @@
             <div class="card-body p-4">
                 <h1 class="h4 mb-4 text-center">Create an account</h1>
 
-                @if (result != null)
+                @if (registrationEnabled == null)
+                {
+                    <div class="text-center"><span class="spinner-border" role="status"></span></div>
+                }
+                else if (registrationEnabled == false)
+                {
+                    <div class="alert alert-info" role="alert">Registration is closed. Ask an administrator for an invitation.</div>
+                    <div class="text-center"><a href="account/login" class="btn btn-primary">Log in</a></div>
+                }
+                else if (result != null)
                 {
                     <div class="alert alert-success" role="alert">
                         @(result.RequiresEmailConfirmation
@@ -60,6 +69,10 @@
 
     private RegisterParameters Input { get; } = new();
     private RegisterResult? result;
+    private bool? registrationEnabled;
+
+    protected override async Task OnInitializedAsync() =>
+        registrationEnabled = await Account.IsRegistrationEnabledAsync() is { Success: true, Result: true };
 
     private async Task RegisterAsync() =>
         await Host.ServiceSubmitAsync(async () => await Account.RegisterAsync(Input), r => result = r);

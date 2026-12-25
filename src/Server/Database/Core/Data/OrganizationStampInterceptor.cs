@@ -13,12 +13,10 @@ namespace DevInstance.DevCoreApp.Server.Database.Core.Data;
 /// refuses the insert when no organization can be resolved.
 /// <para>
 /// <b>Why an interceptor rather than per-service assignment.</b> The read-side global query filter
-/// (see <c>ApplicationDbContext.ApplyFilterToEntity</c>) is deliberately fail-open: an empty
-/// <see cref="IOperationContext.VisibleOrganizationIds"/> disables filtering instead of returning
-/// nothing. That makes a forgotten write-side stamp invisible in development — the row lands with
-/// <see cref="Guid.Empty"/> and reads back fine for an unscoped user, then disappears for every
-/// real one. Stamping centrally, in the one place every insert must pass through, means a new
-/// create path cannot silently opt out of scoping.
+/// (see <c>ApplicationDbContext.ApplyFilterToEntity</c>) returns only rows of visible organizations, so
+/// a row saved with <see cref="Guid.Empty"/> is lost: nobody but a system-scope operation can read it.
+/// Stamping centrally, in the one place every insert must pass through, means a new create path
+/// cannot silently opt out of scoping.
 /// </para>
 /// <para>
 /// Registered in <c>ApplicationDbContext.OnConfiguring</c>, which runs for every context instance —

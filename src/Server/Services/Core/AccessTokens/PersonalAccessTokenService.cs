@@ -180,8 +180,8 @@ public class PersonalAccessTokenService : BaseService, IPersonalAccessTokenServi
         AuthorizationContext.CurrentProfile ?? throw new UnauthorizedException("Sign in to manage access tokens.");
 
     /// <summary>
-    /// The organization filter is fail-open: with no visible organizations it filters nothing, so an
-    /// administrator without an organization assignment would see every tenant's tokens. Refuse.
+    /// An administrator without an organization assignment sees no tokens; say why instead of showing
+    /// an empty list.
     /// </summary>
     private void RequireOrganizationScope()
     {

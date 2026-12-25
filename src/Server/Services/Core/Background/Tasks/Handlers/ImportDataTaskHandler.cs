@@ -37,14 +37,12 @@ public class ImportDataTaskHandler : IBackgroundTaskHandler
 
         if (session == null)
         {
-            l.E($"Import session {request.SessionId} not found.");
-            return;
+            // Thrown, not logged: returning would mark the task Completed with nothing imported.
+            throw new InvalidOperationException($"Import session {request.SessionId} not found in the task's organization.");
         }
 
-        // Run the commit inside the session's organization. The worker resets the operation context
-        // for every task, so without this the import runs org-less: reads are fail-open across every
-        // organization, and any org-scoped insert throws in OrganizationStampInterceptor. Creating
-        // users is the case that made this visible — they now require an organization to land in.
+        // Run the commit inside the session's organization. The worker already set the task's, which is
+        // the same one; this keeps the import correct if a caller ever runs the handler differently.
         var operationContext = scopedProvider.GetRequiredService<BackgroundOperationContext>();
         if (session.OrganizationId != Guid.Empty)
         {

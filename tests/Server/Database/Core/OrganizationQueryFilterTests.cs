@@ -31,7 +31,7 @@ public class OrganizationQueryFilterTests
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        // Seed with an empty context (no filter — VisibleOrganizationIds is empty which bypasses filter)
+        // Inserts are not filtered, so seeding needs no scope
         using var seedCtx = CreateContext();
         SeedOrganizations(seedCtx);
         SeedTestEntities(seedCtx);
@@ -120,31 +120,52 @@ public class OrganizationQueryFilterTests
     }
 
     [Fact]
-    public async Task EmptyVisibleOrgs_SystemOperation_SeesAllEntities()
+    public async Task EmptyVisibleOrgs_SeesNothing()
     {
-        // Arrange: System operation — empty VisibleOrganizationIds bypasses filter
+        // Arrange: a user without an organization
         _operationContext.VisibleOrganizationIds = new HashSet<Guid>();
 
         // Act
         using var ctx = CreateContext();
         var results = await ctx.TestScopedEntities.ToListAsync();
 
-        // Assert: filter is disabled, all 5 entities visible
-        Assert.Equal(5, results.Count);
+        // Assert: "no access" is not "system access"
+        Assert.Empty(results);
+        Assert.False(await ctx.TestScopedEntities.AnyAsync(e => e.PublicId == "e2"));
     }
 
     [Fact]
-    public async Task NullVisibleOrgs_SystemOperation_SeesAllEntities()
+    public async Task NullVisibleOrgs_SeesNothing()
     {
-        // Arrange: System operation — null VisibleOrganizationIds bypasses filter
+        // Arrange: a context that resolved no organizations at all
         _operationContext.VisibleOrganizationIds = null;
 
         // Act
         using var ctx = CreateContext();
         var results = await ctx.TestScopedEntities.ToListAsync();
 
-        // Assert: filter is disabled, all 5 entities visible
-        Assert.Equal(5, results.Count);
+        // Assert: "no access" is not "system access"
+        Assert.Empty(results);
+        Assert.False(await ctx.TestScopedEntities.AnyAsync(e => e.PublicId == "e2"));
+    }
+
+    [Fact]
+    public async Task SystemScope_SeesAllEntities_AndOnlyInItsOwnContext()
+    {
+        _operationContext.VisibleOrganizationIds = new HashSet<Guid> { NewYorkId };
+        using var before = CreateContext();
+
+        using (var system = new TestApplicationDbContext(_options, new SystemScopeOperationContext(_operationContext)))
+        {
+            Assert.Equal(5, await system.TestScopedEntities.CountAsync());
+
+            // Off everywhere else, even while the system context is open.
+            Assert.Equal(1, await before.TestScopedEntities.CountAsync());
+        }
+
+        using var after = CreateContext();
+        Assert.Equal(1, await after.TestScopedEntities.CountAsync());
+        Assert.False(((IOperationContext)_operationContext).IsSystemScope);
     }
 
     [Fact]

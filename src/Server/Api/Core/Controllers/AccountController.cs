@@ -24,6 +24,11 @@ public class AccountController : ApiControllerBase
     public Task<ActionResult<RegisterResult>> RegisterAsync([FromBody] RegisterParameters input)
         => HandleServiceAsync(() => _service.RegisterAsync(input));
 
+    /// <summary>Whether <c>register</c> accepts anyone (setting <c>Account.OpenRegistration</c>); the client hides its page otherwise.</summary>
+    [HttpGet("registration-enabled")]
+    public Task<ActionResult<bool>> IsRegistrationEnabledAsync()
+        => HandleServiceAsync(() => _service.IsRegistrationEnabledAsync());
+
     [HttpPost("forgot-password")]
     public Task<ActionResult<bool>> ForgotPasswordAsync([FromBody] ForgotPasswordParameters input)
         => HandleServiceAsync(() => _service.SendPasswordResetLinkAsync(input));

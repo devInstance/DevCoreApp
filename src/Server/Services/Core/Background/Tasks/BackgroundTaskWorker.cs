@@ -90,6 +90,10 @@ public class BackgroundTaskWorker : IBackgroundTaskWorker
         }
     }
 
+    /// <summary>The queue holds the tasks of every organization; only a handler runs inside one.</summary>
+    private static IQueryRepository CreateSystemRepository(AsyncServiceScope scope) =>
+        scope.ServiceProvider.GetRequiredService<IQueryRepositoryFactory>().CreateSystem();
+
     private async Task RecoverStaleRunningTasksIfDueAsync()
     {
         var now = DateTime.UtcNow;
@@ -112,7 +116,7 @@ public class BackgroundTaskWorker : IBackgroundTaskWorker
             var operationContext = scope.ServiceProvider.GetRequiredService<BackgroundOperationContext>();
             operationContext.Reset();
 
-            var repository = scope.ServiceProvider.GetRequiredService<IQueryRepository>();
+            await using var repository = CreateSystemRepository(scope);
             var now = DateTime.UtcNow;
             var timeoutCutoff = now.AddMinutes(-_settings.RunningTaskTimeoutMinutes);
 
@@ -149,7 +153,7 @@ public class BackgroundTaskWorker : IBackgroundTaskWorker
         var operationContext = scope.ServiceProvider.GetRequiredService<BackgroundOperationContext>();
         operationContext.Reset();
 
-        var repository = scope.ServiceProvider.GetRequiredService<IQueryRepository>();
+        await using var repository = CreateSystemRepository(scope);
         var now = DateTime.UtcNow;
 
         var candidates = await repository.GetBackgroundTaskQuery(null!)
@@ -195,7 +199,7 @@ public class BackgroundTaskWorker : IBackgroundTaskWorker
         var operationContext = scope.ServiceProvider.GetRequiredService<BackgroundOperationContext>();
         operationContext.Reset();
 
-        var repository = scope.ServiceProvider.GetRequiredService<IQueryRepository>();
+        await using var repository = CreateSystemRepository(scope);
         var taskQuery = repository.GetBackgroundTaskQuery(null!);
 
         var task = await taskQuery.FindByIdAsync(taskId, cancellationToken);

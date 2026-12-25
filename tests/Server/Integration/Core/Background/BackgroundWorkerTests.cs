@@ -1,4 +1,5 @@
 using DevInstance.DevCoreApp.Integration.Tests.Infrastructure;
+using DevInstance.DevCoreApp.Server.Database.Core;
 using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
 using DevInstance.DevCoreApp.Server.Database.Core.Models.BackgroundTasks;
@@ -90,8 +91,80 @@ public class BackgroundWorkerTests : IClassFixture<PostgresDatabase>
 
         var taskId = await SubmitAsync(Mail("child@example.test", childId));
 
-        await using var check = _pg.CreateContext();
+        await using var check = _pg.CreateSystemContext();
         Assert.Equal(childId, (await check.BackgroundTasks.SingleAsync(t => t.Id == taskId, TestContext.Current.CancellationToken)).OrganizationId);
+    }
+
+    [Fact]
+    public async Task Tasks_of_two_organizations_both_run_and_each_handler_sees_only_its_own()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var world = await TwoOrganizations.CreateAsync(_pg);
+        var seen = new System.Collections.Concurrent.ConcurrentDictionary<Guid, List<Guid>>();
+        await using var services = _pg.CreateServices();
+        var handler = new Handler("Test.TwoOrganizations", async sp =>
+        {
+            var operation = sp.GetRequiredService<IOperationContext>();
+            await using var repo = sp.GetRequiredService<IQueryRepositoryFactory>().Create();
+            seen[operation.PrimaryOrganizationId!.Value] = await repo.GetBackgroundTaskQuery(null!).Select().Select(t => t.OrganizationId).ToListAsync(ct);
+        });
+        var worker = new BackgroundTaskWorker(services.GetRequiredService<IServiceScopeFactory>(), new IScopeManagerMock(),
+            Options.Create(new BackgroundTaskSettings { PollingIntervalSeconds = 1 }), [handler]);
+        // Queued by another process: this worker is never told, so it must find them by polling.
+        var submitter = new BackgroundWorker(services.GetRequiredService<IServiceScopeFactory>(), Mock.Of<IBackgroundTaskWorker>(), new IScopeManagerMock());
+        foreach (var organization in new[] { world.A, world.B })
+        {
+            await submitter.SubmitAsync(new BackgroundRequestItem
+            {
+                RequestType = BackgroundRequestType.Custom, TaskType = handler.TaskType, Content = "x", OrganizationId = organization
+            });
+        }
+
+        await RunUntilAsync(worker, async db =>
+            await db.BackgroundTasks.CountAsync(t => t.TaskType == handler.TaskType && t.Status == BackgroundTaskStatus.Completed, ct) == 2);
+
+        Assert.Equal([world.A], seen[world.A]);
+        Assert.Equal([world.B], seen[world.B]);
+    }
+
+    [Fact]
+    public async Task A_task_left_running_by_a_stopped_process_is_recovered_in_any_organization()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var world = await TwoOrganizations.CreateAsync(_pg);
+        await using (var db = _pg.CreateContext())
+        {
+            db.BackgroundTasks.Add(new BackgroundTask
+            {
+                Id = Guid.NewGuid(), PublicId = "stale-" + Guid.NewGuid().ToString("N")[..8], TaskType = "Test.Stale", Payload = "{}", MaxRetries = 3,
+                Status = BackgroundTaskStatus.Running, StartedAt = DateTime.UtcNow.AddDays(-1), ScheduledAt = DateTime.UtcNow.AddDays(-1),
+                CreateDate = DateTime.UtcNow.AddDays(-1), UpdateDate = DateTime.UtcNow.AddDays(-1), OrganizationId = world.B
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        await using var services = _pg.CreateServices();
+        var worker = new BackgroundTaskWorker(services.GetRequiredService<IServiceScopeFactory>(), new IScopeManagerMock(),
+            Options.Create(new BackgroundTaskSettings { PollingIntervalSeconds = 1 }), [new Handler("Test.Stale", _ => Task.CompletedTask)]);
+
+        await RunUntilAsync(worker, async db =>
+            await db.BackgroundTasks.AnyAsync(t => t.TaskType == "Test.Stale" && t.Status == BackgroundTaskStatus.Completed, ct));
+    }
+
+    /// <summary>Runs the real worker until the database shows the result; fails after ten seconds.</summary>
+    private async Task RunUntilAsync(BackgroundTaskWorker worker, Func<ApplicationDbContext, Task<bool>> done)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var running = worker.ExecuteAsync(stop.Token);
+        var finished = false;
+        for (var i = 0; i < 100 && !finished; i++)
+        {
+            await Task.Delay(100, stop.Token);
+            await using var db = _pg.CreateSystemContext();
+            finished = await done(db);
+        }
+        await stop.CancelAsync();
+        try { await running; } catch (OperationCanceledException) { }
+        Assert.True(finished, "The worker did not finish the tasks in time.");
     }
 
     private sealed class Handler(string type, Func<IServiceProvider, Task> run) : IBackgroundTaskHandler

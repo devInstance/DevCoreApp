@@ -221,8 +221,7 @@ public class UserProfileService : BaseService, IUserProfileService
         await using var repo = RepositoryFactory.Create();
 
         // Resolve the organization BEFORE creating anything. A user with no UserOrganizations row
-        // is worse than no user at all: OrganizationContextResolver returns an empty context, the
-        // global query filter is fail-open and shows them every organization's data, while
+        // is of no use: OrganizationContextResolver returns an empty context, so they read nothing and
         // OrganizationStampInterceptor throws on every write. Identity does not enlist in the unit
         // of work, so failing after UserManager.CreateAsync would strand the email address.
         var organizationId = await ResolveNewUserOrganizationIdAsync(repo, organizationPublicId);

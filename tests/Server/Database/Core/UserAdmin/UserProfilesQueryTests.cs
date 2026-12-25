@@ -93,5 +93,6 @@ public class UserProfilesQueryTests
     private sealed class TestAppDbContextFactory(DbContextOptions options, IOperationContext operationContext) : IAppDbContextFactory
     {
         public ApplicationDbContext CreateDbContext() => new TestApplicationDbContext(options, operationContext);
+        public ApplicationDbContext CreateSystemDbContext() => new TestApplicationDbContext(options, new SystemScopeOperationContext(operationContext));
     }
 }

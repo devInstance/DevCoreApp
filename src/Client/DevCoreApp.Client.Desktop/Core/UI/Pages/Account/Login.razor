@@ -59,7 +59,10 @@
 
                     <div class="d-flex justify-content-between">
                         <a href="account/forgot-password" class="text-decoration-none">Forgot your password?</a>
-                        <a href="account/register" class="text-decoration-none">Register</a>
+                        @if (registrationEnabled)
+                        {
+                            <a href="account/register" class="text-decoration-none">Register</a>
+                        }
                     </div>
                 </EditForm>
             </div>
@@ -77,6 +80,7 @@
 
     private JwtLoginRequest Input { get; } = new();
     private bool setupRequired;
+    private bool registrationEnabled;
     private bool ready;
 
     // The Api host's /setup: the page's own origin when hosted, the DevServers entry's Api otherwise.
@@ -95,8 +99,10 @@
             return;
         }
 
-        var result = await Account.IsSetupRequiredAsync();
-        setupRequired = result.Success && result.Result;
+        var setup = Account.IsSetupRequiredAsync();
+        var registration = Account.IsRegistrationEnabledAsync();
+        setupRequired = await setup is { Success: true, Result: true };
+        registrationEnabled = await registration is { Success: true, Result: true };
         ready = true;
     }
 

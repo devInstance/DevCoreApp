@@ -23,4 +23,7 @@ public sealed class PostgresAppDbContextFactory : IAppDbContextFactory
 
     public ApplicationDbContext CreateDbContext()
         => new PostgresApplicationDbContext(_options, _operationContext);
+
+    public ApplicationDbContext CreateSystemDbContext()
+        => new PostgresApplicationDbContext(_options, new SystemScopeOperationContext(_operationContext));
 }

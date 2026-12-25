@@ -15,8 +15,8 @@ namespace DevInstance.DevCoreApp.Server.Services.Core.OAuth;
 /// unexpired access token of a grant that is not revoked, from a client that is still registered,
 /// and its owner must pass <see cref="ITokenOwnerVerifier"/> for the grant's organization.
 ///
-/// Runs before authentication completes, so the organization query filter is not in force and the
-/// lookup by hash spans every organization.
+/// Runs before authentication completes, when no organization is known yet, so it reads in system scope:
+/// the lookup by hash spans every organization.
 /// </summary>
 [BlazorService]
 public class OAuthAccessTokenValidator : IOAuthAccessTokenValidator
@@ -49,7 +49,7 @@ public class OAuthAccessTokenValidator : IOAuthAccessTokenValidator
             return OAuthAccessTokenValidationResult.Fail("Malformed access token.");
         }
 
-        await using var repo = repositoryFactory.Create();
+        await using var repo = repositoryFactory.CreateSystem();
         var record = await repo.GetOAuthTokenQuery(null!).WithGrant().ByTokenHash(OAuthTokenFormat.Hash(token)).Select().FirstOrDefaultAsync();
 
         var now = timeProvider.CurrentTime;

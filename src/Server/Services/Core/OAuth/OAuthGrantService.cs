@@ -116,7 +116,7 @@ public class OAuthGrantService : BaseService, IOAuthGrantService, IOAuthGrantAdm
     private UserProfile RequireProfile() =>
         AuthorizationContext.CurrentProfile ?? throw new UnauthorizedException("Sign in to manage connected apps.");
 
-    /// <summary>The organization filter is fail-open; an administrator with no organization would see every tenant's grants.</summary>
+    /// <summary>An administrator with no organization sees no grants; say why instead of showing an empty list.</summary>
     private void RequireOrganizationScope()
     {
         if (operationContext.VisibleOrganizationIds.Count == 0)

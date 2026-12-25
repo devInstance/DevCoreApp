@@ -63,6 +63,15 @@ public class FileService : BaseService, IFileService
     {
         using var l = log.TraceScope();
 
+        // Before anything is stored: a file without an organization would be readable by nobody.
+        var organizationId = organizationIdOverride is { } requested && requested != Guid.Empty
+            ? requested
+            : OperationContext.PrimaryOrganizationId;
+        if (organizationId is null || organizationId == Guid.Empty)
+        {
+            throw new BusinessRuleException("You need to belong to an organization to upload files. Ask an administrator to assign you to one.");
+        }
+
         // Validate content type
         var allowedTypes = await SettingsService.GetAsync<string>(SettingsCategory, AllowedContentTypesKey);
         allowedTypes ??= DefaultAllowedContentTypes;
@@ -112,15 +121,7 @@ public class FileService : BaseService, IFileService
         fileRecord.StoragePath = uploadResult.StoragePath!;
         fileRecord.EntityType = entityType;
         fileRecord.EntityId = entityId;
-        var orgId = organizationIdOverride ?? OperationContext.PrimaryOrganizationId;
-        if (orgId == null || orgId == Guid.Empty)
-        {
-            // Fallback: resolve root organization when no org context is available
-            var orgQuery = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
-            var rootOrg = orgQuery.Select().FirstOrDefault(o => o.ParentId == null);
-            orgId = rootOrg?.Id;
-        }
-        fileRecord.OrganizationId = orgId ?? Guid.Empty;
+        fileRecord.OrganizationId = organizationId.Value;
         // CreatedBy/UpdatedBy are stamped as scalar FKs by CreateNew() — never assign the
         // navigation here (it belongs to another context and EF would try to INSERT it).
 

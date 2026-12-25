@@ -72,7 +72,7 @@ public class OAuthServerTests
             return auth.Object;
         }
 
-        /// <summary>The protocol endpoints run before anyone is known: no organization filter.</summary>
+        /// <summary>The protocol endpoints run before anyone is known: no organization is visible.</summary>
         public void Anonymous()
         {
             Operation.PrimaryOrganizationId = null;

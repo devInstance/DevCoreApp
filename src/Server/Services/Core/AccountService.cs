@@ -7,6 +7,7 @@ using DevInstance.DevCoreApp.Server.Database.Core.Data;
 using DevInstance.DevCoreApp.Server.Database.Core.Models;
 using DevInstance.DevCoreApp.Server.Services.Core.Account;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
+using DevInstance.DevCoreApp.Server.Services.Core.Settings;
 using DevInstance.DevCoreApp.Shared.Model.Core.Account;
 using DevInstance.DevCoreApp.Shared.Model.Core.Common;
 using DevInstance.DevCoreApp.Shared.Utils.Core;
@@ -32,6 +33,7 @@ public class AccountService : BaseService, IAccountService
     private readonly IUserStore<ApplicationUser> userStore;
     private readonly IEmailSender<ApplicationUser> emailSender;
     private readonly IAccountLinkBuilder linkBuilder;
+    private readonly ISettingsService settings;
     private readonly IScopeLog log;
 
     public AccountService(
@@ -42,7 +44,8 @@ public class AccountService : BaseService, IAccountService
         UserManager<ApplicationUser> userManager,
         IUserStore<ApplicationUser> userStore,
         IEmailSender<ApplicationUser> emailSender,
-        IAccountLinkBuilder linkBuilder)
+        IAccountLinkBuilder linkBuilder,
+        ISettingsService settings)
         : base(logManager, timeProvider, repositoryFactory, authorizationContext)
     {
         log = logManager.CreateLogger(this);
@@ -50,13 +53,22 @@ public class AccountService : BaseService, IAccountService
         this.userStore = userStore;
         this.emailSender = emailSender;
         this.linkBuilder = linkBuilder;
+        this.settings = settings;
     }
 
     // ── Self-registration and emailed links ─────────────────────────────────────────
 
+    public async Task<ServiceActionResult<bool>> IsRegistrationEnabledAsync() =>
+        ServiceActionResult<bool>.OK(await settings.GetSystemAsync<bool>(AccountSettings.Category, AccountSettings.OpenRegistration));
+
     public async Task<ServiceActionResult<RegisterResult>> RegisterAsync(RegisterParameters input)
     {
         using var l = log.TraceScope();
+
+        if (!(await IsRegistrationEnabledAsync()).Result)
+        {
+            throw new ForbiddenException("Registration is closed. Ask an administrator for an invitation.");
+        }
 
         var user = Activator.CreateInstance<ApplicationUser>();
         await userStore.SetUserNameAsync(user, input.Email, CancellationToken.None);
@@ -186,6 +198,11 @@ public class AccountService : BaseService, IAccountService
             throw new ForbiddenException("Setup has already been completed.");
         }
 
+        // Before the account exists: setup runs only once, and an owner without an organization sees no data.
+        await using var repo = RepositoryFactory.Create();
+        var rootOrganizationId = await FindRootOrganizationIdAsync(repo)
+            ?? throw new BadRequestException("Setup cannot continue: no root organization exists. Restart the application to create it, then try again.");
+
         var user = Activator.CreateInstance<ApplicationUser>();
         await userStore.SetUserNameAsync(user, input.Email, CancellationToken.None);
         await ((IUserEmailStore<ApplicationUser>)userStore).SetEmailAsync(user, input.Email, CancellationToken.None);
@@ -198,7 +215,6 @@ public class AccountService : BaseService, IAccountService
             l.E($"Failed to assign Owner role: {string.Join(", ", roleResult.Errors.Select(e => e.Description))}");
         }
 
-        await using var repo = RepositoryFactory.Create();
         var profileQuery = repo.GetUserProfilesQuery(null!);
         var userProfile = profileQuery.CreateNew();
         userProfile.Email = input.Email;
@@ -212,7 +228,7 @@ public class AccountService : BaseService, IAccountService
         await profileQuery.AddAsync(userProfile);
         l.I($"UserProfile created for owner with email {input.Email}.");
 
-        await AssignRootOrganizationAsync(repo, user);
+        await AssignRootOrganizationAsync(repo, user, rootOrganizationId);
 
         // The owner's address is trusted: they are the one installing the application.
         await userManager.ConfirmEmailAsync(user, await userManager.GenerateEmailConfirmationTokenAsync(user));
@@ -257,39 +273,29 @@ public class AccountService : BaseService, IAccountService
     }
 
     /// <summary>
-    /// Puts the owner in the seeded root organization.
-    /// <para>
-    /// Without this the very first account has no <c>UserOrganizations</c> row, which does not
-    /// merely restrict them — it breaks in both directions at once. The global query filter is
-    /// fail-open on an empty visible set, so they read every organization, while
-    /// <c>OrganizationStampInterceptor</c> throws on every organization-scoped insert. The owner
-    /// could see everything and create nothing.
-    /// </para>
+    /// The root organization, which <c>OrganizationDataSeeder</c> creates at startup; null if it did not.
     /// </summary>
-    private async Task AssignRootOrganizationAsync(IQueryRepository repo, ApplicationUser user)
-    {
-        using var l = log.TraceScope();
-
-        // OrganizationDataSeeder runs at startup, so the root org exists by now. The seeder creates
-        // one tenant whose RootOrganizationId is the single parentless organization.
-        var rootOrganizationId = await repo.GetOrganizationsQuery(null!)
+    private static Task<Guid?> FindRootOrganizationIdAsync(IQueryRepository repo) =>
+        repo.GetOrganizationsQuery(null!)
             .ByParentId(null)
             .Select()
             .OrderBy(o => o.SortOrder)
+            .ThenBy(o => o.CreateDate)
             .Select(o => (Guid?)o.Id)
             .FirstOrDefaultAsync();
 
-        if (rootOrganizationId == null || rootOrganizationId == Guid.Empty)
-        {
-            l.E("Owner setup could not find a root organization to assign. The owner will read every "
-                + "organization and be unable to create records until assigned one manually.");
-            return;
-        }
+    /// <summary>
+    /// Puts the owner in the root organization. Without a <c>UserOrganizations</c> row they would read
+    /// no organization-scoped data, and <c>OrganizationStampInterceptor</c> would refuse every insert.
+    /// </summary>
+    private async Task AssignRootOrganizationAsync(IQueryRepository repo, ApplicationUser user, Guid rootOrganizationId)
+    {
+        using var l = log.TraceScope();
 
         var userOrgQuery = repo.GetUserOrganizationQuery(null!);
         var assignment = userOrgQuery.CreateNew();
         assignment.UserId = user.Id;
-        assignment.OrganizationId = rootOrganizationId.Value;
+        assignment.OrganizationId = rootOrganizationId;
         // WithChildren, not Self: the owner is the top of the tree and every organization added
         // later hangs beneath the root. Self would hide each new one until assigned by hand.
         assignment.Scope = OrganizationAccessScope.WithChildren;

@@ -5,6 +5,7 @@ using DevInstance.BlazorToolkit.Tools;
 using DevInstance.DevCoreApp.Server.Services.Core.Authentication;
 using DevInstance.DevCoreApp.Server.Services.Core.Background;
 using DevInstance.DevCoreApp.Server.Services.Core.Background.Requests;
+using DevInstance.DevCoreApp.Server.Services.Core.Exceptions;
 using DevInstance.DevCoreApp.Server.Services.Core.Files;
 using DevInstance.DevCoreApp.Server.Services.Core.ImportExport.Generation;
 using DevInstance.DevCoreApp.Server.Services.Core.ImportExport.Parsing;
@@ -112,12 +113,14 @@ public class ImportExportService : BaseService, IImportExportService
         await using var repo = RepositoryFactory.Create();
 
         // Resolve organization internal Guid if a PublicId was provided
-        Guid? resolvedOrgId = OperationContext.PrimaryOrganizationId;
+        var resolvedOrgId = OperationContext.PrimaryOrganizationId
+            ?? throw new BusinessRuleException("You need to belong to an organization to import data. Ask an administrator to assign you to one.");
         if (!string.IsNullOrEmpty(organizationId))
         {
             var orgQuery = repo.GetOrganizationsQuery(AuthorizationContext.CurrentProfile);
             var org = await orgQuery.ByPublicId(organizationId).Select().FirstOrDefaultAsync();
-            if (org == null)
+            // Same answer for one that exists but is not the user's, so the API does not reveal it.
+            if (org == null || OperationContext.VisibleOrganizationIds?.Contains(org.Id) != true)
                 throw new RecordNotFoundException($"Organization '{organizationId}' not found.");
             resolvedOrgId = org.Id;
         }
@@ -167,7 +170,7 @@ public class ImportExportService : BaseService, IImportExportService
         session.FileRecordId = fileRecordId;
         session.TotalRows = rows.Count;
         session.ColumnMappingJson = JsonSerializer.Serialize(mappings);
-        session.OrganizationId = resolvedOrgId ?? Guid.Empty;
+        session.OrganizationId = resolvedOrgId;
         session.FileHash = fileHash;
         session.CreatedById = OperationContext.UserId;
 
@@ -292,7 +295,8 @@ public class ImportExportService : BaseService, IImportExportService
             {
                 RequestType = BackgroundRequestType.ImportData,
                 Content = new ImportDataRequest { SessionId = sessionId },
-                OrganizationId = OperationContext.PrimaryOrganizationId
+                // The session's, not the submitter's primary: the handler sees only its task's organization.
+                OrganizationId = session.OrganizationId
             });
 
             l.I($"Import session {sessionId} submitted as background job ({session.ValidRows} rows).");

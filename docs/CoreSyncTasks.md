@@ -76,6 +76,24 @@ ThreadIQ can apply today.
   secrets from old `AuditLogs` rows, without touching the secrets themselves (decision 7). SQL Server has no trigger, and its old
   rows are not cleaned.
   _Done when:_ no `AuditLogs` row contains `PasswordHash` or `SecurityStamp`.
+- [x] **D25. Organization filter fails closed, registration closed by default** (M). **Security.** An empty organization set turned the
+  filter off, so a user without an organization read every organization's files, notifications, jobs and tokens, and anyone could
+  register such a user. Work across organizations now asks for it with `RepositoryFactory.CreateSystem()`. Self-registration needs the
+  system setting `Account.OpenRegistration`. Send [2026-12-24-organization-filter-fails-closed](migration/out/2026-12-24-organization-filter-fails-closed.md).
+  _Done when:_ a user without an organization sees no organization data, and background jobs of two organizations still run.
+- [ ] **D26. Limit administration to the administrator's own organizations** (L, migration; after D25). **Security.** Admin pages and
+  their API check permissions but not organizations. An administrator of one organization can list, edit and delete the users of
+  others, set their passwords, assign anyone to any organization, grant any role including Owner, and read every email log.
+  - Users, organizations, email logs, webhooks, API keys, settings and audit logs show only the administrator's visible organizations;
+    anything else is 404, by list and by ID. Rows without an organization, system settings and role definitions are for system
+    administrators.
+  - Nobody grants a role or permission they do not have, or manages a user with more access than their own.
+  - `EmailLog` has no organization column and needs one. Decide what happens to existing rows, and who may change a user who
+    belongs to several organizations.
+
+  _Done when:_ on PostgreSQL, an administrator of organization A cannot list, open or change anything of organization B or raise
+  their own access, and the Owner still can do all of it. Until then, give `Admin.*` and `System.*` permissions only to people who
+  may see every organization.
 
 After each task, write the `out/` document for the forks.
 

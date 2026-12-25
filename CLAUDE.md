@@ -464,6 +464,9 @@ Tenant: "Acme Corp"
   `HttpOperationContext` (Api host — reads org values from claims) and `BackgroundOperationContext`
   (Services — mutable, populated per background job)
 - Database project depends on this interface, NOT on `IHttpContextAccessor`
+- **The filter fails closed.** An empty or null `VisibleOrganizationIds` returns no rows. Work across organizations
+  opens its unit of work with `RepositoryFactory.CreateSystem()`, which lifts the filter for that repository only.
+  Never use it to answer a user's query. Rules: [`docs/OperationContext.md`](docs/OperationContext.md#system-scope)
 - `ApplicationDbContext` applies the global filter to every entity implementing `IOrganizationScoped`
   — implement that interface on new business entities to get scoping for free
 
@@ -477,10 +480,8 @@ explicitly is left alone (a background job can still write into another org). No
 exempt. `BackgroundWorker` puts a task submitted before sign-in (confirmation or reset mail) in the root
 organization, which `OrganizationDataSeeder` always creates.
 
-Why it is centralized: the **read-side filter is deliberately fail-open** — an empty
-`VisibleOrganizationIds` disables filtering rather than returning nothing, so an unstamped row reads
-back fine in development and then disappears for every real user. If an insert fails with an
-organization error, fix the operation context; do not work around the interceptor.
+Why it is centralized: an unstamped row would match no organization, so no user could ever read it. If an insert
+fails with an organization error, fix the operation context; do not work around the interceptor.
 
 ## Permissions System
 
@@ -613,7 +614,7 @@ The same feature as *shared template* code would use `Core/` in place of `App/` 
 - Never add ASP.NET Core HTTP dependencies to the Database project
 - Never put business logic in entity classes — keep them as data models
 - Never create `InputModel` classes in pages — DTOs carry validation attributes
-- Never bypass the organization scoping filter with `IgnoreQueryFilters()` unless explicitly required for admin/system operations
+- Never bypass the organization scoping filter for a user's request. System work that must span organizations uses `RepositoryFactory.CreateSystem()`, not `IgnoreQueryFilters()`
 - Never use `ILogger` / `LogInformation` — use `IScopeLog` from DevInstance.LogScope
 - Never write or edit EF Core migration code (migrations, `.Designer.cs`, model snapshots) by hand — generate it with `dotnet ef` (see [EF Core Migrations](#ef-core-migrations))
 - Never declare two top-level classes, interfaces, records or structs in one file (enums excepted) — see [Naming Conventions](#naming-conventions)

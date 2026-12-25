@@ -10,9 +10,8 @@ using System.Threading.Tasks;
 namespace DevInstance.DevCoreApp.Tests.Server.Database.Core;
 
 /// <summary>
-/// Covers the write side of organization scoping. The read-side filter is deliberately
-/// fail-open (an empty VisibleOrganizationIds disables it), so an unstamped row reads back fine
-/// for an unscoped user and then vanishes for every real one. These tests pin the stamping
+/// Covers the write side of organization scoping. The read-side filter returns only rows of visible
+/// organizations, so an unstamped row would be lost to everyone. These tests pin the stamping
 /// behavior that keeps that from happening silently.
 ///
 /// Reuses TestApplicationDbContext / TestScopedEntity / TestOperationContext from

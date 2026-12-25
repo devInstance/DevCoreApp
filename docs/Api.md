@@ -129,7 +129,7 @@ with the Identity cookie any more.
 | `POST api/auth/revoke` | logout |
 | `GET api/me` | `CurrentUserItem`: profile, roles, effective permissions, theme, `realTimeNotifications`. Clients build their `AuthenticationState` from it |
 | `GET/PUT api/me/profile`, `GET/PUT api/me/theme` | the signed-in user's own data |
-| `api/account/*` | anonymous: `register`, `forgot-password`, `reset-password`, `confirm-email`, `set-password` (invitation; re-verifies the emailed token), `setup-required` |
+| `api/account/*` | anonymous: `register` (403 unless the system setting `Account.OpenRegistration` is on), `registration-enabled`, `forgot-password`, `reset-password`, `confirm-email`, `set-password` (invitation; re-verifies the emailed token), `setup-required` |
 
 Authorization is per permission: `[Authorize(Policy = "Module.Entity.Action")]` on each action,
 built on demand by `PermissionPolicyProvider`. By convention GET → `View`, POST → `Create`, PUT →

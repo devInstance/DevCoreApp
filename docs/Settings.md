@@ -39,6 +39,13 @@ The settings system is already used by runtime services.
 
 These affect upload validation and deletion behavior.
 
+### Account service
+
+`AccountService` reads `Account.OpenRegistration`, false by default. While it is false, `POST api/account/register` answers 403 and
+the Desktop client hides the register link and form. Invitations do not depend on it. Only the system value counts: an organization or user
+value is ignored. Turning it on lets anyone create an account, which belongs to no organization and sees no organization data until
+an administrator assigns one.
+
 ### Theme service
 
 `ThemeService` reads and writes:
@@ -140,6 +147,7 @@ They are just not managed from the admin settings page.
 | Method | Purpose |
 |---|---|
 | `GetAsync<T>(category, key)` | Resolve one setting for the current runtime context |
+| `GetSystemAsync<T>(category, key)` | The system value only, ignoring overrides. For settings that govern the whole installation |
 | `SetAsync<T>(category, key, value)` | Write at the most specific available runtime scope |
 | `SetAsync<T>(..., tenantId, organizationId, userId)` | Explicit scoped write |
 | `GetAllForCategoryAsync(category)` | Resolve all keys in one category for the current context |
@@ -214,6 +222,7 @@ An important fix was made here: saving a sensitive setting while its value is ma
 | `Storage` | `MaxFileSizeBytes` | `10485760` | `int` | `FileService` |
 | `Storage` | `SoftDelete` | `false` | `bool` | `FileService` |
 | `Appearance` | `Theme` | `System` | `string` | `ThemeService` |
+| `Account` | `OpenRegistration` | `false` | `bool` | `AccountService` |
 
 ### Why these are seeded
 

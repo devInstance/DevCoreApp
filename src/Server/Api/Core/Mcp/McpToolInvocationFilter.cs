@@ -59,7 +59,7 @@ public sealed class McpToolInvocationFilter
 
             // Defence in depth: the endpoint already demands an authenticated user
             // (IMcpEndpointAuthentication), but a replaced hook must not be able to run tools
-            // anonymously — the services below would then see an unscoped, fail-open context.
+            // anonymously: the services below would then run without a user or an organization.
             if (context.User?.Identity?.IsAuthenticated != true)
             {
                 Write(toolName, caller, stopwatch, "Unauthenticated", isUnexpected: false, exception: null);
